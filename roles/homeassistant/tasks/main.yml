@@ -9,9 +9,9 @@
 # configuration.yaml loading the packages directory the collection renders
 # its http package into.
 
-# Docker itself (docker-ce + compose plugin, LXC-conditional fuse-overlayfs,
-# the daemon.json pinning homeassistant_storage_driver) is installed by the
-# docker_engine meta dependency (meta/main.yml). No venv: the collection
+# Docker itself (docker-ce + compose plugin, the daemon.json pinning
+# homeassistant_storage_driver) is installed by the docker_engine meta
+# dependency (meta/main.yml). No venv: the collection
 # deploys via docker_compose_v2, which uses the docker compose CLI (not the
 # docker SDK), so compose runs under the system interpreter.
 

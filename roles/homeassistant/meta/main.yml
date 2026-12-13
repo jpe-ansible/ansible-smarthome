@@ -18,9 +18,10 @@ galaxy_info:
     - homelab
 
 dependencies:
-  # Shared Docker-in-LXC bootstrap (docker-ce + compose plugin, LXC-conditional
-  # fuse-overlayfs). Writes daemon.json with the role's storage driver. No venv:
+  # Shared Docker-in-LXC bootstrap (docker-ce + compose plugin). Writes daemon.json
+  # with overlay2. No venv:
   # deploys via docker_compose_v2 (CLI).
   - role: docker_engine
     docker_engine_configure_daemon_json: true
+    docker_engine_install_fuse_overlayfs: false
     docker_engine_storage_driver: "{{ homeassistant_storage_driver }}"
