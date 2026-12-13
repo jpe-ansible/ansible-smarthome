@@ -1,0 +1,147 @@
+---
+# Keeps Home Assistant's configuration.yaml loading the packages directory the
+# jacobpevans.home_assistant role renders its http package into. HA only loads
+# <config>/packages/http.yaml when configuration.yaml contains:
+#   homeassistant:
+#     packages: !include_dir_named packages
+# This file owns one managed block (`# BEGIN/END ansible homeassistant
+# packages`) and removes the legacy `# BEGIN/END ansible homeassistant http`
+# block this role used to write, so HA never sees two http: keys once the
+# collection's http package exists. HA writes configuration.yaml on first
+# start, so a fresh host skips this until the next converge instead of
+# failing before the container is deployed.
+- name: Check whether Home Assistant configuration.yaml exists
+  ansible.builtin.stat:
+    path: "{{ homeassistant_data_dir }}/config/configuration.yaml"
+  register: homeassistant_configuration_stat
+  changed_when: false
+
+- name: Manage Home Assistant configuration packages include
+  when:
+    - homeassistant_http_proxy_enabled
+    - homeassistant_configuration_stat.stat.exists
+  block:
+    - name: Assert Home Assistant has at least one trusted ingress proxy
+      ansible.builtin.assert:
+        that:
+          - homeassistant_trusted_proxies | length > 0
+        fail_msg: >-
+          homeassistant_trusted_proxies must include at least one Traefik
+          ingress address before managing
+          {{ homeassistant_data_dir }}/config/configuration.yaml.
+
+    # The collection's http package replaces the inline http: block this role
+    # used to manage; removing it first keeps HA from ever seeing two http:
+    # keys once the package is in place.
+    - name: Remove the legacy managed http block
+      ansible.builtin.blockinfile:
+        path: "{{ homeassistant_data_dir }}/config/configuration.yaml"
+        marker: "# {mark} ansible homeassistant http"
+        state: absent
+      register: homeassistant_legacy_http_block
+
+    - name: Read Home Assistant configuration.yaml
+      ansible.builtin.slurp:
+        src: "{{ homeassistant_data_dir }}/config/configuration.yaml"
+      register: homeassistant_configuration_slurp
+      changed_when: false
+
+    # In normal mode the removal above already took the legacy managed block
+    # off disk before the slurp; in check mode it only predicts the removal,
+    # so the slurped text can still carry it. Strip the managed block here so
+    # only an http: key outside it counts as unmanaged and both modes reach
+    # the same verdict: such a key would give HA a second http section next
+    # to the collection's packages/http.yaml.
+    - name: Refuse an unmanaged top-level http section
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              homeassistant_configuration_slurp.content
+              | b64decode
+              | regex_replace(
+                  '(?ms)^# BEGIN ansible homeassistant http\r?\n.*?^# END ansible homeassistant http(?:\r?\n|$)',
+                  ''
+                )
+              | regex_search('(?m)^http:')
+            ) is none
+        fail_msg: >-
+          Home Assistant configuration
+          {{ homeassistant_data_dir }}/config/configuration.yaml contains a
+          top-level http: key outside this role's managed block. The
+          jacobpevans.home_assistant collection renders
+          <config>/packages/http.yaml with the trusted proxy settings;
+          remove the unmanaged http: key so HA never sees two http: sections.
+
+    - name: Detect an unmanaged top-level homeassistant section
+      ansible.builtin.set_fact:
+        homeassistant_unmanaged_homeassistant_key: >-
+          {{ (homeassistant_configuration_slurp.content | b64decode
+              | regex_replace(
+                '(?ms)^# BEGIN ansible homeassistant packages\r?\n.*?^# END ansible homeassistant packages(?:\r?\n|$)',
+                ''
+              )
+              | regex_search('(?m)^homeassistant:')) is not none }}
+      changed_when: false
+
+    # A top-level homeassistant: key the operator owns is theirs to extend;
+    # adding a second one would give HA two top-level keys and break its YAML.
+    # The include must sit uncommented under that section — a commented-out
+    # line does not make HA load the packages directory — and the match stays
+    # on one line: [ \t] cannot cross a newline the way \s would, so a
+    # packages: key and its !include_dir_named value on separate lines do
+    # not pass for a real include.
+    - name: Require the packages include under the unmanaged homeassistant section
+      ansible.builtin.assert:
+        that:
+          - >-
+            (
+              homeassistant_configuration_slurp.content
+              | b64decode
+              | regex_search(
+                  '(?m)^[ \t]+packages:[ \t]*!include_dir_named[ \t]+packages[ \t]*$'
+                )
+            ) is not none
+        fail_msg: >-
+          Home Assistant configuration
+          {{ homeassistant_data_dir }}/config/configuration.yaml contains a
+          top-level homeassistant: key outside this role's managed block. Add
+          `packages: !include_dir_named packages` under it so Home Assistant
+          loads the http package from <config>/packages/.
+      when: homeassistant_unmanaged_homeassistant_key | bool
+
+    - name: Write the managed packages include block
+      ansible.builtin.blockinfile:
+        path: "{{ homeassistant_data_dir }}/config/configuration.yaml"
+        marker: "# {mark} ansible homeassistant packages"
+        block: |
+          homeassistant:
+            packages: !include_dir_named packages
+        backup: true
+        create: false
+      when: not (homeassistant_unmanaged_homeassistant_key | bool)
+      register: homeassistant_packages_block
+
+    # This runs after the collection role deploys, so restart the Compose
+    # project directly after a configuration change — but only when the
+    # container is running; a fresh host has no configuration.yaml yet and
+    # picks the packages include up on the next converge.
+    - name: Check whether the Home Assistant container is running
+      community.docker.docker_container_info:
+        name: "{{ homeassistant_container_name }}"
+      register: homeassistant_container_status
+      changed_when: false
+      failed_when: false
+      when: >-
+        (homeassistant_legacy_http_block.changed | default(false)) or
+        (homeassistant_packages_block.changed | default(false))
+
+    - name: Restart Home Assistant after configuration package changes
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_data_dir }}"
+        state: restarted
+      when:
+        - >-
+          (homeassistant_container_status is not skipped) and
+          (((homeassistant_container_status.container | default({}, true)).State
+            | default({}, true)).Running | default(false))

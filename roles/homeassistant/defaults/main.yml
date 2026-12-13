@@ -1,18 +1,19 @@
 ---
-homeassistant_image: "ghcr.io/home-assistant/home-assistant:2026.10.4"
+# The deploy itself lives in the jacobpevans.home_assistant collection role,
+# which pins the image version (Renovate bumps the collection). These are this
+# environment's values, handed to the collection role from tasks/main.yml.
 homeassistant_container_name: homeassistant
 homeassistant_data_dir: /opt/homeassistant
 homeassistant_storage_driver: "fuse-overlayfs"
-# Seconds allowed for a deploy that pulls a new image, which exceeds the
-# 240-second task_timeout; the deploy polls instead of blocking.
-homeassistant_deploy_timeout: 900
 
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"
 
-# Trusted reverse proxy for Home Assistant's http: block (tasks/http_proxy.yml).
-# The Traefik ingress instance addresses come from the tofu inventory, the same
-# list keepalived uses for its peers.
+# Trusted reverse proxies for Home Assistant's http package. A non-empty list
+# makes the collection role render <config>/packages/http.yaml; this role
+# manages the configuration.yaml include that loads it
+# (tasks/config_packages.yml). The Traefik ingress instance addresses come
+# from the tofu inventory, the same list keepalived uses for its peers.
 homeassistant_http_proxy_enabled: true
 homeassistant_trusted_proxies: "{{ tofu_data['ingress_hosts'] | default([]) }}"
 

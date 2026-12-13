@@ -2,79 +2,36 @@
 # Home Assistant Docker Deployment Tasks
 # Deploys Home Assistant as a Docker container with host networking.
 # Host networking is required for mDNS/Zeroconf device discovery.
+#
+# The deploy logic lives in the jacobpevans.home_assistant collection role.
+# This role supplies this environment's values (Compose project directory,
+# container name, port, timezone, trusted proxies) and keeps
+# configuration.yaml loading the packages directory the collection renders
+# its http package into.
 
-# Docker itself (docker-ce + compose plugin, LXC-conditional fuse-overlayfs, the
-# daemon.json pinning homeassistant_storage_driver) is installed by the
-# docker_engine meta dependency (meta/main.yml). No venv: Home Assistant deploys
-# via docker_compose_v2, which uses the docker compose CLI (not the docker SDK),
-# so compose runs under the system interpreter.
+# Docker itself (docker-ce + compose plugin, LXC-conditional fuse-overlayfs,
+# the daemon.json pinning homeassistant_storage_driver) is installed by the
+# docker_engine meta dependency (meta/main.yml). No venv: the collection
+# deploys via docker_compose_v2, which uses the docker compose CLI (not the
+# docker SDK), so compose runs under the system interpreter.
 
-# =============================================================================
-# Home Assistant Data Directory
-# =============================================================================
+# The collection role deploys the container and renders its http package;
+# only afterwards does this role point configuration.yaml at the packages
+# directory, so <config>/packages/http.yaml exists before anything
+# references it and HA restarts once with the package already in place. A
+# fresh host has no configuration.yaml until HA's first start, so the
+# include lands on the next converge. The collection role creates
+# <base_dir>/config itself, so this role no longer creates the data
+# directory.
+- name: Deploy Home Assistant via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.home_assistant
+  vars:
+    home_assistant_base_dir: "{{ homeassistant_data_dir }}"
+    home_assistant_container_name: "{{ homeassistant_container_name }}"
+    home_assistant_port: "{{ homeassistant_port }}"
+    home_assistant_timezone: "{{ homeassistant_tz }}"
+    home_assistant_trusted_proxies: "{{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }}"
 
-- name: Create Home Assistant config directory
-  ansible.builtin.file:
-    path: "{{ homeassistant_data_dir }}/config"
-    state: directory
-    owner: root
-    group: root
-    mode: "0755"
-
-- name: Manage Home Assistant trusted proxy configuration
-  ansible.builtin.include_tasks: http_proxy.yml
-
-# =============================================================================
-# Compose File
-# =============================================================================
-
-- name: Render Home Assistant docker-compose.yml
-  ansible.builtin.template:
-    src: docker-compose.yml.j2
-    dest: "{{ homeassistant_data_dir }}/docker-compose.yml"
-    owner: root
-    group: root
-    mode: "0644"
-  notify: Restart homeassistant
-
-# =============================================================================
-# Deploy via Docker Compose
-# =============================================================================
-
-- name: Deploy Home Assistant via docker compose
-  community.docker.docker_compose_v2:
-    project_src: "{{ homeassistant_data_dir }}"
-    state: present
-  timeout: "{{ homeassistant_deploy_timeout }}"
-  async: "{{ homeassistant_deploy_timeout }}"
-  poll: 10
-  register: homeassistant_compose
-
-# =============================================================================
-# Health Check
-# =============================================================================
-
-- name: Wait for Home Assistant port to be ready
-  ansible.builtin.wait_for:
-    host: 127.0.0.1
-    port: "{{ homeassistant_port }}"
-    timeout: 120
-
-- name: Verify Home Assistant is responding
-  ansible.builtin.uri:
-    url: "http://127.0.0.1:{{ homeassistant_port }}/"
-    method: GET
-    status_code: [200, 302]
-    follow_redirects: none
-  register: homeassistant_health
-  check_mode: false
-  retries: 12
-  delay: 10
-  until: homeassistant_health.status in [200, 302]
-  changed_when: false
-  when: >-
-    not ansible_check_mode or
-    (
-      not (homeassistant_compose.skipped | default(false)) and
-      (homeassistant_compose.actions | default([]) | length == 0)
-    )
+- name: Manage the Home Assistant configuration packages include
+  ansible.builtin.include_tasks: config_packages.yml
