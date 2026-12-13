@@ -10,13 +10,47 @@ homeassistant_storage_driver: "overlay2"
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"
 
-# Trusted reverse proxies for Home Assistant's http package. A non-empty list
-# makes the collection role render <config>/packages/http.yaml; this role
-# manages the configuration.yaml include that loads it
-# (tasks/config_packages.yml). The Traefik ingress instance addresses come
-# from the tofu inventory, the same list keepalived uses for its peers.
+# Trusted reverse proxies for Home Assistant's http settings. Since collection
+# release 0.4.0 the settings are applied over Home Assistant's WebSocket API
+# (Home Assistant 2026.12 ignores http: YAML after its one-time migration into
+# storage), not rendered as a configuration package. The Traefik ingress
+# instance addresses come from the tofu inventory, the same list keepalived
+# uses for its peers.
 homeassistant_http_proxy_enabled: true
 homeassistant_trusted_proxies: "{{ tofu_data['ingress_hosts'] | default([]) }}"
+
+# Home Assistant long-lived access token, handed to the collection role as
+# home_assistant_api_token. Overwritten by the OpenBao read in
+# tasks/api_token.yml (KV v2 apps path for this app, field token); the empty
+# default is what an operator sees when that read is absent, and the
+# collection then skips the http settings and prints a notice. Never a
+# literal here, and never logged.
+homeassistant_api_token: ""
+
+# The published ingress row that fronts this app, selected by its tofu table
+# key the way roles/traefik and roles/dashboard_catalog pick routes out of
+# tofu_data.ingress. Empty when the estate does not front Home Assistant.
+homeassistant_ingress_route: >-
+  {{ (tofu_data.ingress | default([], true))
+     | selectattr('name', 'equalto', 'homeassistant')
+     | list | first | default({}, true) }}
+
+# The https URL that must answer 200 through the reverse proxy before the
+# collection role promotes the staged http settings; empty skips that check.
+# The host composition mirrors the traefik route builder
+# (roles/traefik/tasks/routes.yml): the row's explicit fqdn when published,
+# else <hostname|name>.<ingress_domain> -- the ingress zone, never the
+# tofu_data.domain apex (docs/IP_AUTHORITY.md). The homeassistant row is a
+# tier-2 <name>.<domain> route (roles/traefik/README.md), so the apex branch
+# the builder carries for the Proxmox UI row is deliberately not reproduced.
+homeassistant_http_check_url: >-
+  {{ ('https://' ~ (homeassistant_ingress_route.fqdn
+     if homeassistant_ingress_route.fqdn is defined
+        and homeassistant_ingress_route.fqdn
+     else (homeassistant_ingress_route.hostname
+           | default(homeassistant_ingress_route.name, true))
+          ~ '.' ~ ingress_domain))
+     if homeassistant_ingress_route else '' }}
 
 # Port pulled from the OpenTofu pipeline_constants (DRY: no port literal here).
 _homeassistant_port_err: >-

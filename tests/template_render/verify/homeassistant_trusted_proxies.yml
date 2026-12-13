@@ -1,408 +1,71 @@
 ---
-- name: Render and verify Home Assistant configuration packages include
+- name: Verify Home Assistant trusted proxy hand-off to the collection role
   hosts: localhost
   connection: local
   gather_facts: false
 
   vars:
     ansible_become: false
-    homeassistant_data_dir: "{{ render_tmp }}/homeassistant"
-    homeassistant_container_name: homeassistant-render-test
-    homeassistant_http_proxy_enabled: true
-    homeassistant_trusted_proxies:
-      - 192.0.2.10
-      - 192.0.2.11
-    # Reset by config_packages.yml via set_fact on every run; the play-level
-    # value only keeps later runs from inheriting a stale detection result.
-    homeassistant_unmanaged_homeassistant_key: false
-    homeassistant_test_config_packages_tasks: >-
-      {{ playbook_dir }}/../../../roles/homeassistant/tasks/config_packages.yml
-    homeassistant_test_config_path: >-
-      {{ homeassistant_data_dir }}/config/configuration.yaml
-    homeassistant_test_legacy_dir: "{{ render_tmp }}/homeassistant_legacy"
-    homeassistant_test_legacy_path: >-
-      {{ homeassistant_test_legacy_dir }}/config/configuration.yaml
-    homeassistant_test_legacy_check_dir: "{{ render_tmp }}/homeassistant_legacy_check"
-    homeassistant_test_legacy_check_path: >-
-      {{ homeassistant_test_legacy_check_dir }}/config/configuration.yaml
-    homeassistant_test_unmanaged_dir: "{{ render_tmp }}/homeassistant_unmanaged"
-    homeassistant_test_unmanaged_path: >-
-      {{ homeassistant_test_unmanaged_dir }}/config/configuration.yaml
-    homeassistant_test_conflict_dir: "{{ render_tmp }}/homeassistant_conflict"
-    homeassistant_test_conflict_path: >-
-      {{ homeassistant_test_conflict_dir }}/config/configuration.yaml
-    homeassistant_test_http_dir: "{{ render_tmp }}/homeassistant_http"
-    homeassistant_test_http_path: >-
-      {{ homeassistant_test_http_dir }}/config/configuration.yaml
-    homeassistant_test_disabled_dir: "{{ render_tmp }}/homeassistant_disabled"
-    homeassistant_test_disabled_path: >-
-      {{ homeassistant_test_disabled_dir }}/config/configuration.yaml
+    homeassistant_test_expected_proxies:
+      - 192.0.2.10/32
+      - 198.51.100.0/24
 
   tasks:
-    # --- Happy path: the managed packages block is added once, then stable --
+    - name: Load Home Assistant role tasks as data
+      ansible.builtin.set_fact:
+        homeassistant_test_role_tasks: >-
+          {{ lookup('file', playbook_dir ~ '/../../../roles/homeassistant/tasks/main.yml')
+             | from_yaml }}
 
-    - name: Create the Home Assistant fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_data_dir }}/config"
-        state: directory
-        mode: "0755"
+    - name: Find the Home Assistant collection deployment task
+      ansible.builtin.set_fact:
+        homeassistant_test_collection_task: >-
+          {{ homeassistant_test_role_tasks
+             | selectattr('name', 'equalto',
+               'Deploy Home Assistant via the jacobpevans.home_assistant collection')
+             | first }}
+        homeassistant_test_expected_proxy_expression: >-
+          {{ '{' ~ '{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }' ~ '}' }}
 
-    - name: Seed the Home Assistant fixture configuration
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_config_path }}"
-        content: |
-          default_config:
-        mode: "0644"
-
-    - name: Add the managed packages include block
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
-
-    - name: Read the rendered Home Assistant fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_config_path }}"
-      register: homeassistant_test_config
-
-    - name: Assert the managed block tells HA to load the packages directory
-      ansible.builtin.assert:
-        that:
-          - "'default_config:' in (homeassistant_test_config.content | b64decode)"
-          - >-
-            '# BEGIN ansible homeassistant packages'
-            in (homeassistant_test_config.content | b64decode)
-          - >-
-            '# END ansible homeassistant packages'
-            in (homeassistant_test_config.content | b64decode)
-          - >-
-            'packages: !include_dir_named packages'
-            in (homeassistant_test_config.content | b64decode)
-
-    - name: Reconcile the unchanged Home Assistant configuration
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
-
-    - name: Read the reconciled Home Assistant fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_config_path }}"
-      register: homeassistant_test_config_again
-
-    - name: Assert the reconciled configuration is byte-identical
-      ansible.builtin.assert:
-        that:
-          - >-
-            (homeassistant_test_config_again.content | b64decode)
-            == (homeassistant_test_config.content | b64decode)
-
-    # --- Legacy http block: removed so HA never sees two http: keys ---------
-
-    - name: Create the legacy fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_legacy_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed a legacy managed http block
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_legacy_path }}"
-        content: |
-          default_config:
-          # BEGIN ansible homeassistant http
-          http:
-            use_x_forwarded_for: true
-            trusted_proxies: ["192.0.2.10", "192.0.2.11"]
-          # END ansible homeassistant http
-        mode: "0644"
-
-    - name: Replace the legacy http block with the packages include
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
+    - name: Render trusted proxies with the proxy setting enabled
+      ansible.builtin.set_fact:
+        homeassistant_test_rendered_proxies_enabled: >-
+          {{ homeassistant_trusted_proxies
+             if homeassistant_http_proxy_enabled else [] }}
       vars:
-        homeassistant_data_dir: "{{ homeassistant_test_legacy_dir }}"
+        homeassistant_http_proxy_enabled: true
+        homeassistant_trusted_proxies: "{{ homeassistant_test_expected_proxies }}"
 
-    - name: Read the legacy fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_legacy_path }}"
-      register: homeassistant_test_legacy_config
-
-    - name: Assert the legacy http block is gone and the packages block is in
-      ansible.builtin.assert:
-        that:
-          - "'default_config:' in (homeassistant_test_legacy_config.content | b64decode)"
-          - >-
-            'ansible homeassistant http'
-            not in (homeassistant_test_legacy_config.content | b64decode)
-          - >-
-            '# BEGIN ansible homeassistant packages'
-            in (homeassistant_test_legacy_config.content | b64decode)
-          - >-
-            'packages: !include_dir_named packages'
-            in (homeassistant_test_legacy_config.content | b64decode)
-
-    # --- Check mode on a legacy host: the guard must not false-fail ---------
-
-    - name: Create the legacy check-mode fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_legacy_check_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed a legacy managed http block for the check-mode run
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_legacy_check_path }}"
-        content: |
-          default_config:
-          # BEGIN ansible homeassistant http
-          http:
-            use_x_forwarded_for: true
-            trusted_proxies: ["192.0.2.10", "192.0.2.11"]
-          # END ansible homeassistant http
-        mode: "0644"
-
-    # In check mode the legacy-block removal only predicts the change, so the
-    # slurp still sees the managed block's own top-level http: key. Before the
-    # guard stripped the managed block from the slurped text, this run died on
-    # the unmanaged-http assert; it must now complete without failing.
-    - name: Run the config tasks in check mode against the legacy fixture
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
-        apply:
-          check_mode: true
+    - name: Render trusted proxies with the proxy setting disabled
+      ansible.builtin.set_fact:
+        homeassistant_test_rendered_proxies_disabled: >-
+          {{ homeassistant_trusted_proxies
+             if homeassistant_http_proxy_enabled else [] }}
       vars:
-        homeassistant_data_dir: "{{ homeassistant_test_legacy_check_dir }}"
-
-    - name: Read the check-mode legacy fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_legacy_check_path }}"
-      register: homeassistant_test_legacy_check_config
-
-    - name: Assert check mode completed and left the legacy fixture untouched
-      ansible.builtin.assert:
-        that:
-          - >-
-            'ansible homeassistant http'
-            in (homeassistant_test_legacy_check_config.content | b64decode)
-          - >-
-            'ansible homeassistant packages'
-            not in (homeassistant_test_legacy_check_config.content | b64decode)
-
-    # --- Unmanaged top-level homeassistant: key ------------------------------
-
-    - name: Create the unmanaged fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_unmanaged_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed an unmanaged top-level homeassistant section without the include
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_unmanaged_path }}"
-        content: |
-          default_config:
-          homeassistant:
-            name: Render test
-        mode: "0644"
-
-    - name: Confirm an unmanaged homeassistant section is refused before writing
-      block:
-        - name: Run config tasks against the unmanaged fixture
-          ansible.builtin.include_tasks:
-            file: "{{ homeassistant_test_config_packages_tasks }}"
-          vars:
-            homeassistant_data_dir: "{{ homeassistant_test_unmanaged_dir }}"
-
-        - name: Fail if the unmanaged homeassistant guard did not trigger
-          ansible.builtin.fail:
-            msg: HOMEASSISTANT_UNMANAGED_KEY_GUARD_NOT_TRIGGERED
-      rescue:
-        - name: Assert the guard failure names the file and the required include
-          ansible.builtin.assert:
-            that:
-              - >-
-                "packages: !include_dir_named packages"
-                in (ansible_failed_result.msg | default(''))
-              - >-
-                homeassistant_test_unmanaged_path
-                in (ansible_failed_result.msg | default(''))
-
-    - name: Read the refused fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_unmanaged_path }}"
-      register: homeassistant_test_unmanaged_config
-
-    - name: Assert the refused fixture was not modified
-      ansible.builtin.assert:
-        that:
-          - >-
-            (homeassistant_test_unmanaged_config.content | b64decode)
-            == "default_config:\nhomeassistant:\n  name: Render test\n"
-
-    - name: Seed an unmanaged top-level homeassistant section with the include
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_unmanaged_path }}"
-        content: |
-          default_config:
-          homeassistant:
-            name: Render test
-            packages: !include_dir_named packages
-        mode: "0644"
-
-    - name: Accept an unmanaged homeassistant section that already loads packages
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
-      vars:
-        homeassistant_data_dir: "{{ homeassistant_test_unmanaged_dir }}"
-
-    - name: Read the accepted fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_unmanaged_path }}"
-      register: homeassistant_test_accepted_config
-
-    - name: Assert the accepted fixture gained no managed block
-      ansible.builtin.assert:
-        that:
-          - >-
-            'ansible homeassistant packages'
-            not in (homeassistant_test_accepted_config.content | b64decode)
-          - >-
-            'packages: !include_dir_named packages'
-            in (homeassistant_test_accepted_config.content | b64decode)
-
-    # --- Unmanaged top-level http: key ----------------------------------------
-
-    - name: Create the unmanaged http fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_http_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed an unmanaged top-level http section
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_http_path }}"
-        content: |
-          default_config:
-          http:
-            use_x_forwarded_for: true
-        mode: "0644"
-
-    - name: Confirm an unmanaged top-level http section is refused before writing
-      block:
-        - name: Run config tasks against the unmanaged http fixture
-          ansible.builtin.include_tasks:
-            file: "{{ homeassistant_test_config_packages_tasks }}"
-          vars:
-            homeassistant_data_dir: "{{ homeassistant_test_http_dir }}"
-
-        - name: Fail if the unmanaged http guard did not trigger
-          ansible.builtin.fail:
-            msg: HOMEASSISTANT_UNMANAGED_HTTP_GUARD_NOT_TRIGGERED
-      rescue:
-        - name: Assert the guard failure names the file and the http key
-          ansible.builtin.assert:
-            that:
-              - >-
-                "top-level http: key"
-                in (ansible_failed_result.msg | default(''))
-              - >-
-                homeassistant_test_http_path
-                in (ansible_failed_result.msg | default(''))
-
-    - name: Read the refused http fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_http_path }}"
-      register: homeassistant_test_http_config
-
-    - name: Assert the refused http fixture was not modified
-      ansible.builtin.assert:
-        that:
-          - >-
-            (homeassistant_test_http_config.content | b64decode)
-            == "default_config:\nhttp:\n  use_x_forwarded_for: true\n"
-
-    # --- Empty trusted proxy list -------------------------------------------
-
-    - name: Create the conflict fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_conflict_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed the conflict fixture configuration
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_conflict_path }}"
-        content: |
-          default_config:
-        mode: "0644"
-
-    # Uses the conflict fixture: the empty-list assert runs before any read or
-    # write, so the fixture must still be byte-identical in the assert below.
-    - name: Confirm an empty trusted proxy list is refused before writing
-      block:
-        - name: Run config tasks with no trusted ingress addresses
-          ansible.builtin.include_tasks:
-            file: "{{ homeassistant_test_config_packages_tasks }}"
-          vars:
-            homeassistant_data_dir: "{{ homeassistant_test_conflict_dir }}"
-            homeassistant_trusted_proxies: []
-
-        - name: Fail if the empty-list assert did not trigger
-          ansible.builtin.fail:
-            msg: HOMEASSISTANT_EMPTY_PROXY_GUARD_NOT_TRIGGERED
-      rescue:
-        - name: Assert the empty-list failure names the variable
-          ansible.builtin.assert:
-            that:
-              - >-
-                'homeassistant_trusted_proxies must include at least one Traefik'
-                in (ansible_failed_result.msg | default(''))
-
-    - name: Read the unchanged conflict fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_conflict_path }}"
-      register: homeassistant_test_conflict_config
-
-    - name: Assert the conflict fixture was not modified
-      ansible.builtin.assert:
-        that:
-          - >-
-            (homeassistant_test_conflict_config.content | b64decode)
-            == "default_config:\n"
-
-    # --- http proxy disabled: the tasks skip and never touch configuration.yaml
-
-    - name: Create the disabled fixture config directory
-      ansible.builtin.file:
-        path: "{{ homeassistant_test_disabled_dir }}/config"
-        state: directory
-        mode: "0755"
-
-    - name: Seed the disabled fixture configuration
-      ansible.builtin.copy:
-        dest: "{{ homeassistant_test_disabled_path }}"
-        content: |
-          default_config:
-        mode: "0644"
-
-    # With the proxy disabled the whole managed block is skipped: no trusted
-    # proxy assert, no legacy removal, no packages include, no restart. The
-    # fixture must come back byte-identical.
-    - name: Run the config tasks with the http proxy disabled
-      ansible.builtin.include_tasks:
-        file: "{{ homeassistant_test_config_packages_tasks }}"
-      vars:
-        homeassistant_data_dir: "{{ homeassistant_test_disabled_dir }}"
         homeassistant_http_proxy_enabled: false
+        homeassistant_trusted_proxies: "{{ homeassistant_test_expected_proxies }}"
 
-    - name: Read the disabled fixture configuration
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_test_disabled_path }}"
-      register: homeassistant_test_disabled_config
-
-    - name: Assert the disabled run left the fixture untouched
+    - name: Check the collection role hand-off contract
       ansible.builtin.assert:
+        quiet: true
         that:
           - >-
-            (homeassistant_test_disabled_config.content | b64decode)
-            == "default_config:\n"
+            homeassistant_test_collection_task['ansible.builtin.include_role']['name']
+            == 'jacobpevans.home_assistant.home_assistant'
           - >-
-            'ansible homeassistant'
-            not in (homeassistant_test_disabled_config.content | b64decode)
+            homeassistant_test_collection_task['vars']['home_assistant_trusted_proxies']
+            == homeassistant_test_expected_proxy_expression
+          - homeassistant_test_rendered_proxies_enabled == homeassistant_test_expected_proxies
+          - homeassistant_test_rendered_proxies_disabled == []
+          - homeassistant_test_collection_task.no_log is sameas true
+
+    - name: Check the removed configuration package task is absent
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/config_packages.yml"
+      register: homeassistant_test_config_packages
+
+    - name: Confirm Home Assistant no longer has a configuration package task
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - not homeassistant_test_config_packages.stat.exists

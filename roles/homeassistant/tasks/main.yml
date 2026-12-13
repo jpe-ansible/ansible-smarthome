@@ -5,9 +5,10 @@
 #
 # The deploy logic lives in the jacobpevans.home_assistant collection role.
 # This role supplies this environment's values (Compose project directory,
-# container name, port, timezone, trusted proxies) and keeps
-# configuration.yaml loading the packages directory the collection renders
-# its http package into.
+# container name, port, timezone, trusted proxies) plus the two inputs the
+# collection needs to apply the reverse-proxy settings through Home
+# Assistant's API: the long-lived access token and the public URL the staged
+# settings are verified against.
 
 # Docker itself (docker-ce + compose plugin, the daemon.json pinning
 # homeassistant_storage_driver) is installed by the docker_engine meta
@@ -15,14 +16,21 @@
 # deploys via docker_compose_v2, which uses the docker compose CLI (not the
 # docker SDK), so compose runs under the system interpreter.
 
-# The collection role deploys the container and renders its http package;
-# only afterwards does this role point configuration.yaml at the packages
-# directory, so <config>/packages/http.yaml exists before anything
-# references it and HA restarts once with the package already in place. A
-# fresh host has no configuration.yaml until HA's first start, so the
-# include lands on the next converge. The collection role creates
-# <base_dir>/config itself, so this role no longer creates the data
-# directory.
+# Home Assistant 2026.12 ignores http: YAML after a one-time migration into
+# its storage, so since collection release 0.4.0 the reverse-proxy settings
+# (use_x_forwarded_for, trusted_proxies) are applied over Home Assistant's
+# WebSocket API instead of being rendered as <config>/packages/http.yaml --
+# the collection deletes that package. This role therefore no longer manages
+# any configuration.yaml include. The OpenBao read below supplies the token
+# the collection applies the settings with: an empty token makes the
+# collection skip the http settings and print a notice. The check URL
+# (homeassistant_http_check_url, derived in defaults/main.yml from the
+# published ingress table) is the https URL that must answer 200 through the
+# reverse proxy before the collection promotes the staged settings; an empty
+# URL skips that verification.
+- name: Resolve the Home Assistant API token from OpenBao
+  ansible.builtin.import_tasks: api_token.yml
+
 - name: Deploy Home Assistant via the jacobpevans.home_assistant collection
   ansible.builtin.include_role:
     name: jacobpevans.home_assistant.home_assistant
@@ -32,6 +40,6 @@
     home_assistant_port: "{{ homeassistant_port }}"
     home_assistant_timezone: "{{ homeassistant_tz }}"
     home_assistant_trusted_proxies: "{{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }}"
-
-- name: Manage the Home Assistant configuration packages include
-  ansible.builtin.include_tasks: config_packages.yml
+    home_assistant_api_token: "{{ homeassistant_api_token | default('', true) }}"
+    home_assistant_http_check_url: "{{ homeassistant_http_check_url }}"
+  no_log: true

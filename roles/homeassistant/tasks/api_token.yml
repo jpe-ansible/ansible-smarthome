@@ -1,0 +1,50 @@
+---
+# The Home Assistant long-lived access token the collection role needs to
+# apply the reverse-proxy settings (use_x_forwarded_for, trusted_proxies)
+# over Home Assistant's WebSocket API. Same shape as
+# roles/grafana_stack/tasks/vmauth_token.yml: a controller-side KV v2 read
+# with the environment's BAO_ADDR/BAO_TOKEN, failed_when false so an
+# unreachable vault is not a hard failure here, then an assert that refuses
+# any read error other than an absent path. An absent path or field yields
+# an empty token, which makes the collection skip the http settings and
+# print a notice. The token value is never logged and never appears in a
+# logged fact name: the read, the guard and the resolved fact are all
+# no_log, and the fact name is static.
+- name: Read the Home Assistant API token from OpenBao
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
+    auth_method: token
+    token: "{{ lookup('env', 'BAO_TOKEN') }}"
+    engine_mount_point: secret
+    path: apps/homeassistant
+    ca_cert: "{{ openbao_ca_path }}"
+    proxies:
+      http: ""
+      https: ""
+  register: homeassistant_api_token_secret
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  delegate_to: localhost
+  connection: local
+  become: false
+  vars:
+    ansible_become: false
+  no_log: true
+
+- name: Reject Home Assistant API token read errors other than an absent path
+  ansible.builtin.assert:
+    that:
+      - >-
+        homeassistant_api_token_secret.msg is not defined
+        or homeassistant_api_token_secret.msg is search('^Invalid or missing path')
+    fail_msg: "Reading the Home Assistant API token failed; token resolution was refused."
+    quiet: true
+  no_log: true
+
+- name: Resolve the Home Assistant API token
+  ansible.builtin.set_fact:
+    homeassistant_api_token: >-
+      {{ (homeassistant_api_token_secret.secret | default({}, true))
+         .get('token', '') }}
+  no_log: true
