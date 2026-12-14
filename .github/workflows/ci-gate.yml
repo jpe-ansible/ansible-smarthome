@@ -27,14 +27,14 @@ jobs:
     uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
     with:
       full_suite: ${{ github.event_name == 'schedule' }}
-      runner_label: self-hosted
+      runner_label: ubuntu-latest
       molecule: false
 
   contracts:
     name: Contract Tests
     needs: ci
     if: needs.ci.outputs.ansible == 'true'
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -65,7 +65,7 @@ jobs:
     name: Merge Gate
     needs: [ci, contracts]
     if: ${{ always() && !cancelled() }}
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Set up Python for the result aggregator
