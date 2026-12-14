@@ -1,0 +1,15 @@
+---
+# ansible-lint configuration - uses profile-based system
+# Available profiles: min, basic, moderate, safety, shared, production
+# See: https://docs.ansible.com/projects/lint/profiles/
+profile: production
+
+exclude_paths:
+  - .git
+  - .venv
+  - venv
+  - .ansible
+
+# File type overrides - tell linter the correct type for files in non-standard locations
+kinds:
+  - playbook: "**/load_tofu.yml"

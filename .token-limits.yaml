@@ -1,0 +1,17 @@
+---
+# Per-file token budgets, counted by the shared offline token-limit checker.
+# First matching glob wins, so specific patterns come first.
+limits:
+  "*.yml": 4000
+  "*.yaml": 4000
+  "*.j2": 4000
+  "*.py": 4000
+  "*.md": 4000
+
+exclude:
+  # Installed dependencies, not source anyone reads or reviews here.
+  - ".ansible/*"
+  # Generated workflow locks.
+  - ".github/workflows/*.lock.yml"
+  # Append-only release history.
+  - "CHANGELOG.md"

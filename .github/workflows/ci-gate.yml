@@ -1,0 +1,80 @@
+---
+# Shared Ansible lint gate plus the Home Assistant contract checks.
+name: CI Gate
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * *'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  ci:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: JacobPEvans/.github/.github/workflows/_ansible-ci.yml@v1
+    with:
+      full_suite: ${{ github.event_name == 'schedule' }}
+      runner_label: self-hosted
+      molecule: false
+
+  contracts:
+    name: Contract Tests
+    needs: ci
+    if: needs.ci.outputs.ansible == 'true'
+    runs-on: self-hosted
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: "3.14"
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "latest"
+
+      - name: Install Ansible
+        run: uv pip install --system 'ansible-core>=2.16'
+
+      - name: Install pytest
+        run: uv pip install --system 'pytest==9.2.0'
+
+      - name: Verify Home Assistant role contracts
+        run: python -m pytest -q
+
+      - name: Verify the Home Assistant template contract
+        run: ansible-playbook tests/template_render/verify_templates.yml -i localhost, -c local
+        env:
+          ANSIBLE_INVENTORY_ENABLED: host_list,yaml
+
+  gate:
+    name: Merge Gate
+    needs: [ci, contracts]
+    if: ${{ always() && !cancelled() }}
+    runs-on: self-hosted
+    timeout-minutes: 5
+    steps:
+      - name: Set up Python for the result aggregator
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.x'
+
+      - name: Check all results
+        uses: re-actors/alls-green@b5b5b37504aa4183270bd3d855c52a67f212be35 # release/v1
+        with:
+          allowed-skips: contracts
+          jobs: ${{ toJSON(needs) }}

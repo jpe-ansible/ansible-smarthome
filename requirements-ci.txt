@@ -1,0 +1,8 @@
+# Lint CI dependencies for the shared JacobPEvans/.github _ansible-ci.yml gate.
+#
+# The shared ansible-lint job installs these via `uv pip install --system -r`
+# before its ansible-galaxy steps and ansible-lint. Molecule runs locally in
+# this repo (molecule: false in ci-gate.yml), so only ansible-core and the
+# lint toolchain are listed.
+ansible-core==2.22.1
+ansible-lint
