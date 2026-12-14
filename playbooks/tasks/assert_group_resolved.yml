@@ -1,0 +1,32 @@
+---
+# Shared guard against the dynamic inventory's silent-success failure mode.
+#
+# Inventory here is dynamic: inventory/load_tofu.yml runs on localhost and
+# populates every group via add_host. A playbook that targets a group the
+# loader did not populate — because the import was skipped, or --limit did not
+# include localhost, or the published artifact no longer carries that guest —
+# matches no hosts. Ansible then runs zero tasks and still EXITS 0.
+#
+# That is indistinguishable from a clean run. Every check the playbook was
+# written to perform is skipped, and the operator is told it passed. Asserting
+# the group resolved is what turns that into a failure.
+#
+# Usage, from a play running on localhost AFTER importing the loader:
+#
+#   - name: Assert the target group resolved
+#     ansible.builtin.include_tasks: tasks/assert_group_resolved.yml
+#     vars:
+#       assert_group_name: download_vpn_group
+#
+# assert_group_name may also be a list, to check several groups at once.
+- name: Fail loudly rather than skipping every check below
+  ansible.builtin.assert:
+    that:
+      - (groups[item] | default([]) | length) > 0
+    fail_msg: >-
+      Inventory group '{{ item }}' is empty, so the plays targeting it would
+      match no hosts and the run would exit 0 having proven nothing. Check that
+      inventory/load_tofu.yml ran (--limit must include localhost) and that the
+      published inventory still carries this guest.
+    quiet: true
+  loop: "{{ [assert_group_name] | flatten }}"

@@ -1,0 +1,27 @@
+---
+galaxy_info:
+  author: JacobPEvans
+  description: Deploy Home Assistant as a Docker container in LXC (host networking)
+  license: Apache-2.0
+  min_ansible_version: "2.15"
+
+  platforms:
+    - name: Debian
+      versions:
+        - bookworm
+        - trixie
+
+  galaxy_tags:
+    - homeassistant
+    - docker
+    - automation
+    - homelab
+
+dependencies:
+  # Shared Docker-in-LXC bootstrap (docker-ce + compose plugin). Writes daemon.json
+  # with overlay2. No venv:
+  # deploys via docker_compose_v2 (CLI).
+  - role: dryvist.homelab.docker_engine
+    docker_engine_configure_daemon_json: true
+    docker_engine_install_fuse_overlayfs: false
+    docker_engine_storage_driver: "{{ homeassistant_storage_driver }}"

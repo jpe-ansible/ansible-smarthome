@@ -1,0 +1,72 @@
+---
+- name: Verify Home Assistant trusted proxy hand-off to the collection role
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    homeassistant_test_expected_proxies:
+      - 192.0.2.10/32
+      - 198.51.100.0/24
+
+  tasks:
+    - name: Load Home Assistant role tasks as data
+      ansible.builtin.set_fact:
+        homeassistant_test_role_tasks: >-
+          {{ lookup('file', playbook_dir ~ '/../../../roles/homeassistant/tasks/main.yml')
+             | from_yaml }}
+
+    - name: Find the Home Assistant collection deployment task
+      ansible.builtin.set_fact:
+        homeassistant_test_collection_task: >-
+          {{ homeassistant_test_role_tasks
+             | selectattr('name', 'equalto',
+               'Deploy Home Assistant via the jacobpevans.home_assistant collection')
+             | first }}
+        homeassistant_test_expected_proxy_expression: >-
+          {{ '{' ~ '{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }' ~ '}' }}
+
+    - name: Render trusted proxies with the proxy setting enabled
+      ansible.builtin.set_fact:
+        homeassistant_test_rendered_proxies_enabled: >-
+          {{ homeassistant_trusted_proxies
+             if homeassistant_http_proxy_enabled else [] }}
+      vars:
+        homeassistant_http_proxy_enabled: true
+        homeassistant_trusted_proxies: "{{ homeassistant_test_expected_proxies }}"
+
+    - name: Render trusted proxies with the proxy setting disabled
+      ansible.builtin.set_fact:
+        homeassistant_test_rendered_proxies_disabled: >-
+          {{ homeassistant_trusted_proxies
+             if homeassistant_http_proxy_enabled else [] }}
+      vars:
+        homeassistant_http_proxy_enabled: false
+        homeassistant_trusted_proxies: "{{ homeassistant_test_expected_proxies }}"
+
+    - name: Check the collection role hand-off contract
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            homeassistant_test_collection_task['ansible.builtin.include_role']['name']
+            == 'jacobpevans.home_assistant.home_assistant'
+          - >-
+            homeassistant_test_collection_task['vars']['home_assistant_trusted_proxies']
+            == homeassistant_test_expected_proxy_expression
+          - homeassistant_test_rendered_proxies_enabled == homeassistant_test_expected_proxies
+          - homeassistant_test_rendered_proxies_disabled == []
+          - homeassistant_test_collection_task.no_log is sameas true
+
+    - name: Check the removed configuration package task is absent
+      ansible.builtin.stat:
+        path: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/config_packages.yml"
+      register: homeassistant_test_config_packages
+
+    - name: Confirm Home Assistant no longer has a configuration package task
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - not homeassistant_test_config_packages.stat.exists

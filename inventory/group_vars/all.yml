@@ -1,0 +1,6 @@
+---
+ingress_domain: "{{ lookup('env', 'PROXMOX_SUBDOMAIN') }}"
+
+openbao_ca_path: >-
+  {{ lookup('env', 'BAO_CACERT')
+     | default('/etc/ssl/certs/ca-certificates.crt', true) }}

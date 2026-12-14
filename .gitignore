@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+ENV/
+
+# Ansible
+*.retry
+.ansible/
+.ansible_cache/
+/roles/requirements/
+fact_cache/
+.pytest_cache/
+
+# Environment and secret material
+.env
+.env.*
+!.env.example
+*.secrets.yml
+*.secrets.yaml
+*.key
+*.pem
+*.p12
+*.pfx
+*.vault
+vault.yml
+vault.yaml
+.vault-pass*
+.vault-password*
+
+# Editor and temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+*.tmp
+*.bak
+
+# Nix and local state
+.direnv/
+.worktrees/
+
+# Generated workflow locks
+.github/workflows/*.lock.yml
