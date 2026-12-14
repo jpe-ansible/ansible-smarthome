@@ -1,0 +1,28 @@
+---
+# Ansible collections required by this repository.
+collections:
+  # Shared inventory resolution and Docker bootstrap roles.
+  - name: https://github.com/jpe-ansible/homelab-contracts.git#/ansible/
+    type: git
+    version: v5
+
+  # Home Assistant deployment and companion service roles.
+  - name: https://github.com/jpe-ansible/ansible-collection-home-assistant.git
+    type: git
+    version: v0
+
+  # Shared inventory resolution uses S3 and secret-store lookups.
+  - name: amazon.aws
+    version: "12.1.0"
+  - name: community.hashi_vault
+    version: "7.1.0"
+
+  # The dynamic inventory uses the Proxmox LXC connection plugin.
+  - name: community.general
+    version: "14.1.0"
+  - name: community.proxmox
+    version: "2.1.0"
+
+  # Docker-in-LXC and Home Assistant container deployment.
+  - name: community.docker
+    version: "5.4.1"
