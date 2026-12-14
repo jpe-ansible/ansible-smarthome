@@ -20,6 +20,12 @@ each router rule: the row's explicit fqdn when published, else
 an apex-built fronted name resolves to the bare guest or NXDOMAIN, so the
 promotion gate would verify the wrong endpoint. An estate that does not
 front Home Assistant yields an empty URL, which skips the check.
+
+The role also offers the collection's companion services, each behind a
+homeassistant_companion_<name>_enabled flag that deploys the collection role
+of the same name. Those flags must all default to false so an untouched
+converge renders exactly what it did before the companions existed, and each
+one must gate only its own include_role.
 """
 
 from pathlib import Path
@@ -213,3 +219,63 @@ def test_proxy_defaults_are_unchanged():
     assert deploy["vars"]["home_assistant_trusted_proxies"] == (
         "{{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }}"
     )
+
+
+COMPANION_BASE_VARS = {
+    "matter_server": "matter_server_base_dir",
+    "esphome": "esphome_base_dir",
+    "wyoming": "wyoming_base_dir",
+    "airconnect": "airconnect_base_dir",
+    "music_assistant": "music_assistant_base_dir",
+}
+
+
+def test_companion_flags_all_default_false():
+    assert {
+        key: value for key, value in DEFAULTS.items()
+        if key.startswith("homeassistant_companion_")
+    } == {
+        f"homeassistant_companion_{name}_enabled": False
+        for name in COMPANION_BASE_VARS
+    }
+
+
+def test_each_companion_flag_gates_its_own_collection_role():
+    deploy_index = next(
+        index for index, task in enumerate(MAIN_TASKS)
+        if task.get("ansible.builtin.include_role", {}).get("name")
+        == "jacobpevans.home_assistant.home_assistant"
+    )
+    for name, base_var in COMPANION_BASE_VARS.items():
+        include = next(
+            task for task in MAIN_TASKS
+            if task.get("ansible.builtin.include_role", {}).get("name")
+            == f"jacobpevans.home_assistant.{name}"
+        )
+        assert include["when"] == f"homeassistant_companion_{name}_enabled | bool"
+        assert include["vars"] == {
+            base_var: "{{ homeassistant_data_dir }}/" + name
+        }
+    # Every companion include comes after the Home Assistant deploy, and no
+    # companion is included twice.
+    include_indexes = [
+        index for index, task in enumerate(MAIN_TASKS)
+        if "ansible.builtin.include_role" in task
+        and task["ansible.builtin.include_role"]["name"]
+        != "jacobpevans.home_assistant.home_assistant"
+    ]
+    assert all(index > deploy_index for index in include_indexes)
+    assert len(include_indexes) == len(COMPANION_BASE_VARS)
+
+
+def test_companions_requiring_a_secret_are_not_included():
+    # mosquitto (mosquitto_users) and ring_mqtt (ring_mqtt_mqtt_password)
+    # require credentials this role cannot supply a sensible default for, so
+    # they are deliberately absent until an operator wires their secrets.
+    included = {
+        task["ansible.builtin.include_role"]["name"]
+        for task in MAIN_TASKS if "ansible.builtin.include_role" in task
+    }
+    for name in ("jacobpevans.home_assistant.mosquitto",
+                 "jacobpevans.home_assistant.ring_mqtt"):
+        assert name not in included

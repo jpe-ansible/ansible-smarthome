@@ -43,3 +43,47 @@
     home_assistant_api_token: "{{ homeassistant_api_token | default('', true) }}"
     home_assistant_http_check_url: "{{ homeassistant_http_check_url }}"
   no_log: true
+
+# Opt-in companion services from the same collection (see the flag block in
+# defaults/main.yml). Each include deploys the collection role of the same
+# name on this guest; every flag defaults to false, so nothing below runs
+# until an operator opts in. The companions assume a running Docker daemon
+# and do not install it -- the docker_engine meta dependency this role
+# already pulls in provides it. The only value handed over is the role's
+# Compose project directory, derived from homeassistant_data_dir; every
+# other option keeps its collection default.
+
+- name: Deploy Matter Server via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.matter_server
+  vars:
+    matter_server_base_dir: "{{ homeassistant_data_dir }}/matter_server"
+  when: homeassistant_companion_matter_server_enabled | bool
+
+- name: Deploy ESPHome via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.esphome
+  vars:
+    esphome_base_dir: "{{ homeassistant_data_dir }}/esphome"
+  when: homeassistant_companion_esphome_enabled | bool
+
+- name: Deploy Wyoming via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.wyoming
+  vars:
+    wyoming_base_dir: "{{ homeassistant_data_dir }}/wyoming"
+  when: homeassistant_companion_wyoming_enabled | bool
+
+- name: Deploy AirConnect via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.airconnect
+  vars:
+    airconnect_base_dir: "{{ homeassistant_data_dir }}/airconnect"
+  when: homeassistant_companion_airconnect_enabled | bool
+
+- name: Deploy Music Assistant via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.music_assistant
+  vars:
+    music_assistant_base_dir: "{{ homeassistant_data_dir }}/music_assistant"
+  when: homeassistant_companion_music_assistant_enabled | bool

@@ -7,6 +7,17 @@ homeassistant_data_dir: /opt/homeassistant
 # Native overlayfs works on OpenZFS 2.2+ without a FUSE daemon in the backup freeze path.
 homeassistant_storage_driver: "overlay2"
 
+# Companion services shipped by the jacobpevans.home_assistant collection.
+# Each flag deploys the collection role of the same name alongside Home
+# Assistant on the same guest (tasks/main.yml), with a Compose project
+# directory derived from homeassistant_data_dir. Every flag defaults to
+# false, so nothing renders differently until an operator opts in.
+homeassistant_companion_matter_server_enabled: false
+homeassistant_companion_esphome_enabled: false
+homeassistant_companion_wyoming_enabled: false
+homeassistant_companion_airconnect_enabled: false
+homeassistant_companion_music_assistant_enabled: false
+
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"
 
