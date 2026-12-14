@@ -1,0 +1,3 @@
+---
+- name: Verify Home Assistant template and role contracts
+  ansible.builtin.import_playbook: verify/homeassistant_trusted_proxies.yml
