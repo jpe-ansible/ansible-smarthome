@@ -1,6 +1,7 @@
 """Home Assistant backup restore task contracts."""
 
 import json
+import re
 from pathlib import Path
 
 import yaml
@@ -13,10 +14,40 @@ ROLE = ROOT / "roles/homeassistant"
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
 MAIN_TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
 RESTORE_TASKS = yaml.safe_load((ROLE / "tasks/restore.yml").read_text(encoding="utf-8"))
+RESTORE_TOKEN_VARIABLE = "homeassistant_restore_source_token"
+TOKEN_REFERENCE = re.compile(
+    r"\b[A-Za-z_][A-Za-z0-9_.]*token[A-Za-z0-9_.]*\b", re.IGNORECASE
+)
 
 
 def _named_task(tasks, name):
     return next(task for task in tasks if task.get("name") == name)
+
+
+def _all_tasks(tasks):
+    for task in tasks:
+        yield task
+        for section in ("block", "rescue", "always"):
+            yield from _all_tasks(task.get(section, []))
+
+
+def _contains_token_reference(value):
+    if isinstance(value, dict):
+        return any(
+            _contains_token_reference(key) or _contains_token_reference(item)
+            for key, item in value.items()
+        )
+    if isinstance(value, list):
+        return any(_contains_token_reference(item) for item in value)
+    return isinstance(value, str) and TOKEN_REFERENCE.search(value) is not None
+
+
+def _task_arguments(task):
+    return {
+        key: value
+        for key, value in task.items()
+        if key not in {"name", "block", "rescue", "always"}
+    }
 
 
 def _evaluate(condition, variables):
@@ -75,37 +106,32 @@ def test_restore_actions_are_gated_by_the_backup_marker():
     )
 
 
-def test_restore_resolves_the_named_management_token_and_renders_native_instruction():
-    resolver = _named_task(
-        _named_task(
-            RESTORE_TASKS,
-            "Restore the Home Assistant backup when it has not been restored",
-        )["block"],
-        "Resolve the source Home Assistant token through OpenBao",
+def test_restore_reuses_the_resolved_api_token_and_renders_native_instruction():
+    restore_block = _named_task(
+        RESTORE_TASKS,
+        "Restore the Home Assistant backup when it has not been restored",
+    )["block"]
+    token = _named_task(
+        restore_block,
+        "Reuse the Home Assistant API token resolved for the restore source",
     )
-    token_field = _named_task(
-        _named_task(
-            RESTORE_TASKS,
-            "Restore the Home Assistant backup when it has not been restored",
-        )["block"],
-        "Derive the source Home Assistant token field name",
-    )
-    assert resolver["ansible.builtin.include_role"]["name"] == (
-        "dryvist.homelab.openbao_secrets"
-    )
-    assert resolver["vars"]["openbao_secrets_domains"][0]["paths"] == [
-        {"service": "homeassistant", "instance": "main", "scope": "management"}
+    assert token["ansible.builtin.set_fact"] == {
+        RESTORE_TOKEN_VARIABLE: "{{ homeassistant_api_token | default('', true) }}"
+    }
+    assert token["no_log"] is True
+
+    token_tasks = [
+        task
+        for task in _all_tasks(RESTORE_TASKS)
+        if _contains_token_reference(_task_arguments(task))
     ]
-    assert resolver["no_log"] is True
-    assert "'kind': 'API_TOKEN'" in token_field["ansible.builtin.set_fact"][
-        "homeassistant_restore_token_field"
+    assert token_tasks
+    assert all(task.get("no_log") is True for task in token_tasks), [
+        task.get("name") for task in token_tasks if task.get("no_log") is not True
     ]
 
     instruction = _named_task(
-        _named_task(
-            RESTORE_TASKS,
-            "Restore the Home Assistant backup when it has not been restored",
-        )["block"],
+        restore_block,
         "Write the Home Assistant native restore instruction",
     )
     templar = Templar(

@@ -25,36 +25,10 @@
         fail_msg: An enabled Home Assistant restore requires an HTTPS source URL.
         quiet: true
 
-    - name: Resolve the source Home Assistant token through OpenBao
-      ansible.builtin.include_role:
-        name: dryvist.homelab.openbao_secrets
-      vars:
-        openbao_secrets_domains:
-          - name: apps
-            role_id_env: APPS_VAULT_ROLE_ID
-            secret_id_env: APPS_VAULT_SECRET_ID
-            paths:
-              - service: homeassistant
-                instance: main
-                scope: management
-        openbao_secrets_fail_on_missing_credentials: true
-        openbao_secrets_fail_when_unavailable: true
-        openbao_secrets_strict_reads: true
-      no_log: true
-
-    - name: Derive the source Home Assistant token field name
-      ansible.builtin.set_fact:
-        homeassistant_restore_token_field: >-
-          {{ {'service': 'homeassistant', 'instance': 'main',
-              'scope': 'management', 'kind': 'API_TOKEN'}
-             | dryvist.homelab.secret_path(form='field') }}
-      no_log: true
-
-    - name: Resolve the source Home Assistant token
+    - name: Reuse the Home Assistant API token resolved for the restore source
       ansible.builtin.set_fact:
         homeassistant_restore_source_token: >-
-          {{ hostvars['localhost'].openbao_secrets_by_domain.apps[
-               homeassistant_restore_token_field] | default('', true) }}
+          {{ homeassistant_api_token | default('', true) }}
       no_log: true
 
     - name: Require the source Home Assistant token
@@ -97,6 +71,7 @@
         path: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
         state: absent
 
+    # Home Assistant deletes this instruction when read; remove_after_restore keeps the downloaded backup.
     - name: Write the Home Assistant native restore instruction
       ansible.builtin.copy:
         dest: "{{ homeassistant_data_dir }}/config/.HA_RESTORE"

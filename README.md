@@ -22,8 +22,9 @@ The Home Assistant role can restore one backup from another instance through
 Home Assistant Core's native startup restore mechanism. Restore is disabled by
 default. Set `homeassistant_restore_enabled` to `true`, provide
 `homeassistant_restore_source_url` and `homeassistant_restore_backup_id`, and
-keep the source API token in OpenBao. The role resolves the token through the
-named `homeassistant` management path; it does not accept a token variable.
+keep the API token in OpenBao. The role reuses the token resolved by
+`roles/homeassistant/tasks/api_token.yml`; it does not accept a separate
+restore-token variable.
 
 A successful restore creates
 `<homeassistant_data_dir>/.restore-<backup-id>.done`. Later converges skip that
