@@ -16,6 +16,22 @@ nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-
 
 The playbook resolves inventory dynamically. It has no static managed hosts.
 
+## Home Assistant backup restore
+
+The Home Assistant role can restore one backup from another instance through
+Home Assistant Core's native startup restore mechanism. Restore is disabled by
+default. Set `homeassistant_restore_enabled` to `true`, provide
+`homeassistant_restore_source_url` and `homeassistant_restore_backup_id`, and
+keep the source API token in OpenBao. The role resolves the token through the
+named `homeassistant` management path; it does not accept a token variable.
+
+A successful restore creates
+`<homeassistant_data_dir>/.restore-<backup-id>.done`. Later converges skip that
+backup ID. Choose a different ID to restore a different backup. The current
+Home Assistant collection tag sets `home_assistant_version` to `2026.12.2`,
+which meets the minimum version required by the backup contract; keep the image
+at or above the version recorded in a backup.
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`

@@ -1,0 +1,157 @@
+---
+- name: Validate the Home Assistant restore backup ID
+  ansible.builtin.assert:
+    that:
+      - homeassistant_restore_backup_id | length > 0
+      - homeassistant_restore_backup_id is match('^[A-Za-z0-9][A-Za-z0-9._-]*$')
+    fail_msg: >-
+      An enabled Home Assistant restore requires a backup ID containing only
+      letters, numbers, dots, underscores or hyphens.
+    quiet: true
+
+- name: Check for the Home Assistant restore marker
+  ansible.builtin.stat:
+    path: "{{ homeassistant_restore_marker_path }}"
+  register: homeassistant_restore_marker
+
+- name: Restore the Home Assistant backup when it has not been restored
+  when: not homeassistant_restore_marker.stat.exists
+  block:
+    - name: Validate the Home Assistant restore source URL
+      ansible.builtin.assert:
+        that:
+          - homeassistant_restore_source_url | length > 0
+          - homeassistant_restore_source_url is match('^https://[^ ]+$')
+        fail_msg: An enabled Home Assistant restore requires an HTTPS source URL.
+        quiet: true
+
+    - name: Resolve the source Home Assistant token through OpenBao
+      ansible.builtin.include_role:
+        name: dryvist.homelab.openbao_secrets
+      vars:
+        openbao_secrets_domains:
+          - name: apps
+            role_id_env: APPS_VAULT_ROLE_ID
+            secret_id_env: APPS_VAULT_SECRET_ID
+            paths:
+              - service: homeassistant
+                instance: main
+                scope: management
+        openbao_secrets_fail_on_missing_credentials: true
+        openbao_secrets_fail_when_unavailable: true
+        openbao_secrets_strict_reads: true
+      no_log: true
+
+    - name: Derive the source Home Assistant token field name
+      ansible.builtin.set_fact:
+        homeassistant_restore_token_field: >-
+          {{ {'service': 'homeassistant', 'instance': 'main',
+              'scope': 'management', 'kind': 'API_TOKEN'}
+             | dryvist.homelab.secret_path(form='field') }}
+      no_log: true
+
+    - name: Resolve the source Home Assistant token
+      ansible.builtin.set_fact:
+        homeassistant_restore_source_token: >-
+          {{ hostvars['localhost'].openbao_secrets_by_domain.apps[
+               homeassistant_restore_token_field] | default('', true) }}
+      no_log: true
+
+    - name: Require the source Home Assistant token
+      ansible.builtin.assert:
+        that:
+          - homeassistant_restore_source_token | length > 0
+        fail_msg: The source Home Assistant token is unavailable from OpenBao.
+        quiet: true
+      no_log: true
+
+    - name: Create the Home Assistant backup directory
+      ansible.builtin.file:
+        path: "{{ homeassistant_data_dir }}/config/backups"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Download the source Home Assistant backup
+      ansible.builtin.get_url:
+        url: >-
+          {{ homeassistant_restore_source_url | regex_replace('/+$', '')
+             }}/api/backup/download/{{ homeassistant_restore_backup_id | urlencode
+             }}?agent_id={{ homeassistant_restore_agent_id | urlencode }}
+        headers:
+          Authorization: "Bearer {{ homeassistant_restore_source_token }}"
+        unredirected_headers: [Authorization]
+        use_proxy: false
+        validate_certs: true
+        dest: >-
+          {{ homeassistant_data_dir }}/config/backups/{{ homeassistant_restore_backup_id }}.tar
+        owner: root
+        group: root
+        mode: "0600"
+        force: true
+      no_log: true
+
+    - name: Remove a stale Home Assistant restore result
+      ansible.builtin.file:
+        path: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
+        state: absent
+
+    - name: Write the Home Assistant native restore instruction
+      ansible.builtin.copy:
+        dest: "{{ homeassistant_data_dir }}/config/.HA_RESTORE"
+        content: >-
+          {{ {'path': '/config/backups/' ~ homeassistant_restore_backup_id ~ '.tar',
+              'password': none,
+              'remove_after_restore': false,
+              'restore_database': true,
+              'restore_homeassistant': true}
+             | to_nice_json }}
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Restart Home Assistant to process the native restore instruction
+      community.docker.docker_compose_v2:
+        project_src: "{{ homeassistant_data_dir }}"
+        state: restarted
+
+    - name: Wait for the restored Home Assistant API to answer
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ homeassistant_port }}/"
+        method: GET
+        status_code: [200, 302]
+        follow_redirects: none
+        timeout: 5
+      register: homeassistant_restore_readiness
+      retries: "{{ [((homeassistant_restore_readiness_timeout | int) // 5), 1] | max }}"
+      delay: 5
+      until: homeassistant_restore_readiness.status | default(0) in [200, 302]
+      changed_when: false
+
+    - name: Read the Home Assistant native restore result
+      ansible.builtin.slurp:
+        src: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
+      register: homeassistant_restore_result_file
+      changed_when: false
+
+    - name: Parse the Home Assistant native restore result
+      ansible.builtin.set_fact:
+        homeassistant_restore_result: >-
+          {{ homeassistant_restore_result_file.content | b64decode | from_json }}
+
+    - name: Require a successful Home Assistant native restore
+      ansible.builtin.assert:
+        that:
+          - homeassistant_restore_result.success is defined
+          - homeassistant_restore_result.success is sameas true
+        fail_msg: Home Assistant did not report a successful native restore.
+        quiet: true
+
+    - name: Mark the Home Assistant backup as restored
+      ansible.builtin.file:
+        path: "{{ homeassistant_restore_marker_path }}"
+        state: touch
+        owner: root
+        group: root
+        mode: "0600"
