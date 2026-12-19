@@ -1,0 +1,124 @@
+---
+- name: Verify Home Assistant Govee automation data
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    homeassistant_test_govee_leader: light.test_govee_leader
+    homeassistant_test_govee_holidays:
+      - name: christmas
+        start: "12-01"
+        end: "12-26"
+        effect: Christmas
+      - name: new_year
+        start: "12-28"
+        end: "01-03"
+        effect: New Year
+    homeassistant_test_govee_off_time: "22:45:00"
+
+  tasks:
+    - name: Load Govee automation data with a leader configured
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_automations_enabled: true
+        homeassistant_govee_leader_entity: "{{ homeassistant_test_govee_leader }}"
+        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+        homeassistant_api_token: ""
+
+    - name: Save the Govee automation data with a leader configured
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_automations: "{{ homeassistant_govee_automations }}"
+
+    - name: Load Govee automation data without a leader
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_automations_enabled: true
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+        homeassistant_api_token: ""
+
+    - name: Save the Govee automation data without a leader
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_automations_without_leader: "{{ homeassistant_govee_automations }}"
+
+    - name: Find the Govee automations and their light targets
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_follow: >-
+          {{ homeassistant_test_govee_automations
+             | selectattr('id', 'equalto', 'govee_follow_leader') | first }}
+        homeassistant_test_govee_holiday: >-
+          {{ homeassistant_test_govee_automations
+             | selectattr('id', 'equalto', 'govee_holiday_effect') | first }}
+        homeassistant_test_govee_off: >-
+          {{ homeassistant_test_govee_automations
+             | selectattr('id', 'equalto', 'govee_off') | first }}
+        homeassistant_test_govee_follow_branches: >-
+          {{ (homeassistant_test_govee_automations
+             | selectattr('id', 'equalto', 'govee_follow_leader') | first)
+             .actions[0].choose | map(attribute='sequence') | flatten }}
+        homeassistant_test_govee_holiday_condition: >-
+          {{ (homeassistant_test_govee_automations
+             | selectattr('id', 'equalto', 'govee_holiday_effect') | first)
+             .conditions[0].value_template }}
+
+    - name: Collect every light action the automations send
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_light_targets: >-
+          {{ (homeassistant_test_govee_holiday.actions + homeassistant_test_govee_off.actions
+              + homeassistant_test_govee_follow_branches)
+             | map(attribute='target') | map(attribute='entity_id') | list }}
+
+    - name: Check the Govee automation contracts
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_automations | length == 3
+          - >-
+            (homeassistant_test_govee_automations | map(attribute='id') | list | unique | list | length)
+            == 3
+          - >-
+            (homeassistant_test_govee_automations
+             | map(attribute='id') | select('match', '^govee_') | list | length) == 3
+          - homeassistant_test_govee_light_targets | length == 4
+          - >-
+            (homeassistant_test_govee_light_targets
+             | select('search', "integration_entities\\('govee_light_local'\\)")
+             | list | length) == 4
+          - homeassistant_test_govee_follow.mode == 'restart'
+          - homeassistant_test_govee_follow.triggers | length == 3
+          - >-
+            (homeassistant_test_govee_follow.triggers
+             | map(attribute='trigger') | unique | list) == ['state']
+          - >-
+            (homeassistant_test_govee_follow.triggers
+             | map(attribute='entity_id') | unique | list)
+            == [homeassistant_test_govee_leader]
+          - >-
+            (homeassistant_test_govee_follow.triggers
+             | map(attribute='attribute') | list | sort)
+            == ['brightness', 'effect', 'rgb_color']
+          # Both branches exclude the leader; the effect branch sends no color and
+          # the color branch sends no effect, since the lights reject both at once.
+          - homeassistant_test_govee_follow_branches | length == 2
+          - >-
+            (homeassistant_test_govee_follow_branches | map(attribute='target') | map(attribute='entity_id')
+             | select('search', "reject\\('equalto', trigger.entity_id\\)") | list | length) == 2
+          - (homeassistant_test_govee_follow_branches[0].data.keys() | list) == ['effect']
+          - "'effect' not in homeassistant_test_govee_follow_branches[1].data"
+          - "'rgb_color' in homeassistant_test_govee_follow_branches[1].data"
+          - homeassistant_test_govee_holiday.triggers[0].trigger == 'sun'
+          - homeassistant_test_govee_holiday.triggers[0].event == 'sunset'
+          - homeassistant_test_govee_holiday_condition is search("now\\(\\)\\.strftime\\('%m-%d'\\)")
+          - homeassistant_test_govee_holiday_condition is search('holiday.start > holiday.end')
+          - homeassistant_test_govee_off.triggers[0].trigger == 'time'
+          - homeassistant_test_govee_off.triggers[0].at == homeassistant_test_govee_off_time
+          - >-
+            (homeassistant_test_govee_automations_without_leader
+             | selectattr('id', 'equalto', 'govee_follow_leader') | list | length) == 0

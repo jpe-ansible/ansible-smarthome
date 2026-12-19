@@ -33,6 +33,17 @@ Home Assistant collection tag sets `home_assistant_version` to `2026.12.2`,
 which meets the minimum version required by the backup contract; keep the image
 at or above the version recorded in a backup.
 
+## Govee automations
+
+Set `homeassistant_govee_automations_enabled` to `true` to have the role manage
+Govee light automations through Home Assistant's automation configuration API.
+`homeassistant_govee_leader_entity` selects the light whose color, brightness,
+and effect are followed by the other Govee lights; leave it empty to disable
+that automation. `homeassistant_govee_holidays` defines the `{name, start,
+end, effect}` date windows used at sunset, and `homeassistant_govee_off_time`
+sets when all Govee lights turn off. The defaults cover Christmas from
+December 1 through December 26 and turn the lights off at 23:30.
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`

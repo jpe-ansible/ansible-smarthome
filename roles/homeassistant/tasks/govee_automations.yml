@@ -1,0 +1,190 @@
+---
+- name: Build the desired Govee automation configurations
+  ansible.builtin.set_fact:
+    homeassistant_govee_automations: >-
+      {{
+        (
+          [homeassistant_govee_follow_leader]
+          if (homeassistant_govee_leader_entity | default('', true) | length) > 0
+          else []
+        )
+        + homeassistant_govee_scheduled_automations
+      }}
+  vars:
+    homeassistant_govee_follow_leader:
+      id: govee_follow_leader
+      alias: Follow the Govee leader
+      description: Copy the leader light color, brightness, and effect to other Govee lights.
+      mode: restart
+      triggers:
+        - trigger: state
+          entity_id: "{{ homeassistant_govee_leader_entity }}"
+          attribute: rgb_color
+        - trigger: state
+          entity_id: "{{ homeassistant_govee_leader_entity }}"
+          attribute: brightness
+        - trigger: state
+          entity_id: "{{ homeassistant_govee_leader_entity }}"
+          attribute: effect
+      conditions: []
+      # An effect and a color are mutually exclusive on these lights, so copy
+      # the effect when the leader runs one and the color otherwise.
+      actions:
+        - choose:
+            - conditions:
+                - condition: template
+                  value_template: !unsafe "{{ state_attr(trigger.entity_id, 'effect') not in [none, '', 'none'] }}"
+              sequence:
+                - action: light.turn_on
+                  target:
+                    entity_id: !unsafe >-
+                      {{ integration_entities('govee_light_local')
+                         | reject('equalto', trigger.entity_id) | list }}
+                  data:
+                    effect: !unsafe "{{ state_attr(trigger.entity_id, 'effect') }}"
+            - conditions:
+                - condition: template
+                  value_template: !unsafe "{{ state_attr(trigger.entity_id, 'rgb_color') is not none }}"
+              sequence:
+                - action: light.turn_on
+                  target:
+                    entity_id: !unsafe >-
+                      {{ integration_entities('govee_light_local')
+                         | reject('equalto', trigger.entity_id) | list }}
+                  data:
+                    rgb_color: !unsafe "{{ state_attr(trigger.entity_id, 'rgb_color') }}"
+                    brightness: !unsafe "{{ state_attr(trigger.entity_id, 'brightness') | default(255, true) }}"
+    homeassistant_govee_scheduled_automations:
+      - id: govee_holiday_effect
+        alias: Govee holiday effect at sunset
+        description: Apply the configured holiday effect to every Govee light at sunset.
+        mode: single
+        triggers:
+          - trigger: sun
+            event: sunset
+        conditions:
+          - condition: template
+            value_template: >-
+              {% raw %}{% set holidays = {% endraw %}{{ homeassistant_govee_holidays | to_json }}{% raw %} %}
+              {% set today = now().strftime('%m-%d') %}
+              {% set match = namespace(found=false) %}
+              {% for holiday in holidays %}
+                {% if holiday.start <= holiday.end and holiday.start <= today <= holiday.end %}
+                  {% set match.found = true %}
+                {% elif holiday.start > holiday.end and (today >= holiday.start or today <= holiday.end) %}
+                  {% set match.found = true %}
+                {% endif %}
+              {% endfor %}
+              {{ match.found }}
+              {% endraw %}
+        actions:
+          - action: light.turn_on
+            target:
+              entity_id: !unsafe "{{ integration_entities('govee_light_local') }}"
+            data:
+              effect: >-
+                {% raw %}{% set holidays = {% endraw %}{{ homeassistant_govee_holidays | to_json }}{% raw %} %}
+                {% set today = now().strftime('%m-%d') %}
+                {% set match = namespace(effect='') %}
+                {% for holiday in holidays %}
+                  {% if match.effect == '' and holiday.start <= holiday.end and holiday.start <= today <= holiday.end %}
+                    {% set match.effect = holiday.effect %}
+                  {% elif match.effect == '' and holiday.start > holiday.end
+                          and (today >= holiday.start or today <= holiday.end) %}
+                    {% set match.effect = holiday.effect %}
+                  {% endif %}
+                {% endfor %}
+                {{ match.effect }}
+                {% endraw %}
+      - id: govee_off
+        alias: Turn off Govee lights at the configured time
+        description: Turn off every Govee light at the configured local time.
+        mode: single
+        triggers:
+          - trigger: time
+            at: "{{ homeassistant_govee_off_time }}"
+        conditions: []
+        actions:
+          - action: light.turn_off
+            target:
+              entity_id: !unsafe "{{ integration_entities('govee_light_local') }}"
+            data: {}
+
+- name: Read the current Govee automation configurations
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homeassistant_port }}/api/config/automation/config/{{ item.id }}"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 404]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  loop: "{{ homeassistant_govee_automations }}"
+  register: homeassistant_govee_automation_reads
+  changed_when: false
+  no_log: true
+  when:
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+
+- name: Push changed Govee automation configurations
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homeassistant_port }}/api/config/automation/config/{{ item.item.id }}"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    body: "{{ item.item }}"
+    body_format: json
+    status_code: [200, 201]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  loop: "{{ homeassistant_govee_automation_reads.results | default([]) }}"
+  when:
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - item.status == 404 or item.json | default(none) != item.item
+  changed_when: true
+  no_log: true
+
+- name: Read the existing Govee leader automation when leader tracking is disabled
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homeassistant_port }}/api/config/automation/config/govee_follow_leader"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 404]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_leader_read
+  changed_when: false
+  no_log: true
+  when:
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_leader_entity | default('', true) | length == 0
+
+- name: Delete the stale Govee leader automation when leader tracking is disabled
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homeassistant_port }}/api/config/automation/config/govee_follow_leader"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 204]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_leader_delete
+  changed_when: homeassistant_govee_leader_delete.status in [200, 204]
+  no_log: true
+  when:
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_leader_entity | default('', true) | length == 0
+    - homeassistant_govee_leader_read.status | default(404) == 200

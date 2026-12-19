@@ -83,6 +83,12 @@
     - not ansible_check_mode
     - homeassistant_restore_result.success | default(false) is sameas true
 
+- name: Push Govee automations through the Home Assistant API
+  ansible.builtin.include_tasks: govee_automations.yml
+  when:
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+
 # Opt-in companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same
 # name on this guest; every flag defaults to false, so nothing below runs

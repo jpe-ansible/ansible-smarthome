@@ -32,6 +32,19 @@ homeassistant_companion_wyoming_enabled: false
 homeassistant_companion_airconnect_enabled: false
 homeassistant_companion_music_assistant_enabled: false
 
+# Opt-in Home Assistant automations for Govee lights.
+homeassistant_govee_automations_enabled: false
+# The Govee light followed by the other lights; empty disables that automation.
+homeassistant_govee_leader_entity: ""
+# Date windows and light effects used by the sunset automation.
+homeassistant_govee_holidays:
+  - name: christmas
+    start: "12-01"
+    end: "12-26"
+    effect: "Christmas"
+# Local time when the holiday lights are turned off.
+homeassistant_govee_off_time: "23:30:00"
+
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"
 
