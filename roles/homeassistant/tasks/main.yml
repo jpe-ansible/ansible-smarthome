@@ -31,22 +31,51 @@
 - name: Resolve the Home Assistant API token from OpenBao
   ansible.builtin.import_tasks: api_token.yml
 
+# While a restore is pending, the API token belongs to the restore source: this
+# instance accepts it only after the restore copies the source's auth here. So
+# the first deploy skips the http settings, and the deploy after the restore
+# applies them.
+- name: Check whether a Home Assistant restore is pending
+  ansible.builtin.stat:
+    path: "{{ homeassistant_restore_marker_path }}"
+  register: homeassistant_restore_marker_before
+  when: homeassistant_restore_enabled | bool
+
+- name: Note whether a Home Assistant restore is pending
+  ansible.builtin.set_fact:
+    homeassistant_restore_pending: >-
+      {{ (homeassistant_restore_enabled | bool)
+         and not (homeassistant_restore_marker_before.stat.exists | default(false)) }}
+
 - name: Deploy Home Assistant via the jacobpevans.home_assistant collection
   ansible.builtin.include_role:
     name: jacobpevans.home_assistant.home_assistant
-  vars:
+  vars: &homeassistant_collection_vars
     home_assistant_base_dir: "{{ homeassistant_data_dir }}"
     home_assistant_container_name: "{{ homeassistant_container_name }}"
     home_assistant_port: "{{ homeassistant_port }}"
     home_assistant_timezone: "{{ homeassistant_tz }}"
     home_assistant_trusted_proxies: "{{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }}"
-    home_assistant_api_token: "{{ homeassistant_api_token | default('', true) }}"
+    home_assistant_api_token: >-
+      {{ '' if homeassistant_restore_pending | bool
+         else homeassistant_api_token | default('', true) }}
     home_assistant_http_check_url: "{{ homeassistant_http_check_url }}"
   no_log: true
 
 - name: Restore one Home Assistant backup through Home Assistant Core
   ansible.builtin.include_tasks: restore.yml
   when: homeassistant_restore_enabled | bool
+
+- name: Apply the http settings on the restored Home Assistant
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.home_assistant
+  vars:
+    <<: *homeassistant_collection_vars
+    home_assistant_api_token: "{{ homeassistant_api_token | default('', true) }}"
+  no_log: true
+  when:
+    - homeassistant_restore_pending | bool
+    - not ansible_check_mode
 
 # Opt-in companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same

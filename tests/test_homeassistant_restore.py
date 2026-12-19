@@ -149,3 +149,106 @@ def test_restore_reuses_the_resolved_api_token_and_renders_native_instruction():
         "restore_database": True,
         "restore_homeassistant": True,
     }
+
+
+def _template(value, variables):
+    templar = Templar(loader=DataLoader(), variables=variables)
+    return templar.template(trust_as_template(value))
+
+
+def test_pending_restore_defers_the_http_settings_until_after_the_restore():
+    names = [task.get("name") for task in MAIN_TASKS]
+    order = [
+        "Check whether a Home Assistant restore is pending",
+        "Note whether a Home Assistant restore is pending",
+        "Deploy Home Assistant via the jacobpevans.home_assistant collection",
+        "Restore one Home Assistant backup through Home Assistant Core",
+        "Apply the http settings on the restored Home Assistant",
+    ]
+    assert [names.index(name) for name in order] == sorted(names.index(name) for name in order)
+
+    pending = _named_task(MAIN_TASKS, "Note whether a Home Assistant restore is pending")[
+        "ansible.builtin.set_fact"
+    ]["homeassistant_restore_pending"]
+    absent = {"stat": {"exists": False}}
+    present = {"stat": {"exists": True}}
+    skipped = {"skipped": True, "changed": False}
+    for enabled, marker, expected in [
+        (True, absent, True),
+        (True, present, False),
+        (False, skipped, False),
+    ]:
+        variables = {
+            "homeassistant_restore_enabled": enabled,
+            "homeassistant_restore_marker_before": marker,
+        }
+        assert str(_template(pending, variables)).strip() == str(expected)
+
+    deploy = _named_task(
+        MAIN_TASKS, "Deploy Home Assistant via the jacobpevans.home_assistant collection"
+    )
+    apply = _named_task(MAIN_TASKS, "Apply the http settings on the restored Home Assistant")
+    first_token = deploy["vars"]["home_assistant_api_token"]
+    assert _template(first_token, {"homeassistant_restore_pending": True, "homeassistant_api_token": "t"}).strip() == ""
+    assert _template(first_token, {"homeassistant_restore_pending": False, "homeassistant_api_token": "t"}).strip() == "t"
+
+    assert apply["ansible.builtin.include_role"] == deploy["ansible.builtin.include_role"]
+    assert {k: v for k, v in apply["vars"].items() if k != "home_assistant_api_token"} == {
+        k: v for k, v in deploy["vars"].items() if k != "home_assistant_api_token"
+    }
+    assert _template(apply["vars"]["home_assistant_api_token"], {"homeassistant_api_token": "t"}) == "t"
+    assert apply["no_log"] is True
+    for is_pending, check_mode, expected in [
+        (True, False, True),
+        (True, True, False),
+        (False, False, False),
+    ]:
+        variables = {"homeassistant_restore_pending": is_pending, "ansible_check_mode": check_mode}
+        assert all(_evaluate(condition, variables) for condition in apply["when"]) is expected
+
+
+def test_restore_source_url_requires_https_or_an_opted_in_rfc1918_http_host():
+    restore_block = _named_task(
+        RESTORE_TASKS, "Restore the Home Assistant backup when it has not been restored"
+    )["block"]
+    check = _named_task(restore_block, "Validate the Home Assistant restore source URL")
+    condition = check["ansible.builtin.assert"]["that"][1]
+    pattern = _template(
+        check["vars"]["homeassistant_restore_rfc1918_pattern"],
+        {"homeassistant_restore_octet": check["vars"]["homeassistant_restore_octet"]},
+    ).strip()
+
+    assert DEFAULTS["homeassistant_restore_allow_private_http_source"] is False
+    for url, opt_in, expected in [
+        ("https://ha.example.com", False, True),
+        ("http://192.168.2.13:8123", False, False),
+        ("http://192.168.2.13:8123", True, True),
+        ("http://10.1.2.3", True, True),
+        ("http://172.16.0.1:8123", True, True),
+        ("http://172.31.255.255", True, True),
+        ("http://172.32.0.1", True, False),
+        ("http://192.169.0.1", True, False),
+        ("http://8.8.8.8", True, False),
+        ("http://192.168.1.300", True, False),
+        ("http://10.0.0.1.example.com", True, False),
+        ("http://ha.example.com", True, False),
+    ]:
+        variables = {
+            "homeassistant_restore_source_url": url,
+            "homeassistant_restore_allow_private_http_source": opt_in,
+            "homeassistant_restore_rfc1918_pattern": pattern,
+        }
+        assert _evaluate(condition, variables) is expected, url
+
+
+def test_restore_readback_skips_in_check_mode():
+    restore_block = _named_task(
+        RESTORE_TASKS, "Restore the Home Assistant backup when it has not been restored"
+    )["block"]
+    for name in [
+        "Wait for the restored Home Assistant API to answer",
+        "Read the Home Assistant native restore result",
+        "Parse the Home Assistant native restore result",
+        "Require a successful Home Assistant native restore",
+    ]:
+        assert _named_task(restore_block, name)["when"] == "not ansible_check_mode", name
