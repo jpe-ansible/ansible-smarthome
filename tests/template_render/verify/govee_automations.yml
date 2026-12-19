@@ -110,7 +110,7 @@
           - >-
             (homeassistant_test_govee_follow_branches | map(attribute='target') | map(attribute='entity_id')
              | select('search', "reject\\('equalto', trigger.entity_id\\)") | list | length) == 2
-          - (homeassistant_test_govee_follow_branches[0].data.keys() | list) == ['effect']
+          - (homeassistant_test_govee_follow_branches[0].data.keys() | list | sort) == ['brightness', 'effect']
           - "'effect' not in homeassistant_test_govee_follow_branches[1].data"
           - "'rgb_color' in homeassistant_test_govee_follow_branches[1].data"
           - homeassistant_test_govee_holiday.triggers[0].trigger == 'sun'

@@ -42,6 +42,7 @@
                          | reject('equalto', trigger.entity_id) | list }}
                   data:
                     effect: !unsafe "{{ state_attr(trigger.entity_id, 'effect') }}"
+                    brightness: !unsafe "{{ state_attr(trigger.entity_id, 'brightness') | default(255, true) }}"
             - conditions:
                 - condition: template
                   value_template: !unsafe "{{ state_attr(trigger.entity_id, 'rgb_color') is not none }}"
