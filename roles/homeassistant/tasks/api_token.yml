@@ -1,22 +1,74 @@
 ---
-# The Home Assistant long-lived access token the collection role needs to
-# apply the reverse-proxy settings (use_x_forwarded_for, trusted_proxies)
-# over Home Assistant's WebSocket API. Same shape as
-# roles/grafana_stack/tasks/vmauth_token.yml: a controller-side KV v2 read
-# with the environment's BAO_ADDR/BAO_TOKEN, failed_when false so an
-# unreachable vault is not a hard failure here, then an assert that refuses
-# any read error other than an absent path. An absent path or field yields
-# an empty token, which makes the collection skip the http settings and
-# print a notice. The token value is never logged and never appears in a
-# logged fact name: the read, the guard and the resolved fact are all
-# no_log, and the fact name is static.
+# Reads the Home Assistant long-lived access token that the collection role
+# needs to apply reverse-proxy settings over Home Assistant's WebSocket API.
+# The published secrets arrangement supplies the zone for the grammar leaf
+# through dryvist.homelab.secret_path. The controller-side KV v2 reads use the
+# environment's BAO_ADDR/BAO_TOKEN; failed_when false keeps an unreachable
+# vault from becoming a hard failure here, while an assert rejects read errors
+# other than an absent token path. An absent path or field yields an empty
+# token, which makes the collection skip the http settings and print a notice.
+# The token value is never logged: every token-bearing task uses no_log, and
+# the resolved fact name stays static.
+- name: Read the published secrets arrangement
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
+    auth_method: token
+    token: "{{ lookup('env', 'BAO_TOKEN') }}"
+    engine_mount_point: "{{ homeassistant_arrangement_mount }}"
+    path: "{{ homeassistant_arrangement_path }}"
+    ca_cert: "{{ openbao_ca_path }}"
+    proxies:
+      http: ""
+      https: ""
+  register: homeassistant_arrangement_read
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  delegate_to: localhost
+  connection: local
+  become: false
+  vars:
+    ansible_become: false
+  no_log: true
+
+- name: Require the published secrets arrangement services list
+  ansible.builtin.assert:
+    that:
+      - homeassistant_arrangement_read.msg is not defined
+      - >-
+        ((homeassistant_arrangement_read.secret | default({})).document
+         | default('{}', true) | from_json).services | type_debug == 'list'
+    fail_msg: >-
+      Reading the published secrets arrangement failed, so the Home Assistant
+      API token leaf cannot be resolved.
+    quiet: true
+  no_log: true
+
+- name: Resolve the Home Assistant API token path from the published arrangement
+  ansible.builtin.set_fact:
+    homeassistant_api_token_mount: >-
+      {{ homeassistant_api_token_leaf
+         | dryvist.homelab.secret_path(form='mount',
+                                      services=homeassistant_arrangement_services) }}
+    homeassistant_api_token_path: >-
+      {{ homeassistant_api_token_leaf
+         | dryvist.homelab.secret_path(form='path',
+                                      services=homeassistant_arrangement_services) }}
+    homeassistant_api_token_field: >-
+      {{ homeassistant_api_token_leaf
+         | combine({'kind': 'API_TOKEN'})
+         | dryvist.homelab.secret_path(form='field') }}
+  vars:
+    homeassistant_arrangement_services: >-
+      {{ (homeassistant_arrangement_read.secret.document | from_json).services }}
+
 - name: Read the Home Assistant API token from OpenBao
   community.hashi_vault.vault_kv2_get:
     url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
     auth_method: token
     token: "{{ lookup('env', 'BAO_TOKEN') }}"
-    engine_mount_point: secret
-    path: apps/homeassistant
+    engine_mount_point: "{{ homeassistant_api_token_mount }}"
+    path: "{{ homeassistant_api_token_path }}"
     ca_cert: "{{ openbao_ca_path }}"
     proxies:
       http: ""
@@ -46,5 +98,5 @@
   ansible.builtin.set_fact:
     homeassistant_api_token: >-
       {{ (homeassistant_api_token_secret.secret | default({}, true))
-         .get('token', '') }}
+         .get(homeassistant_api_token_field, '') }}
   no_log: true

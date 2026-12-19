@@ -60,3 +60,13 @@ repos:
     rev: v0.24.2
     hooks:
       - id: markdownlint-cli2
+
+  - repo: local
+    hooks:
+      - id: no-old-secret-mounts
+        name: Reject literal old OpenBao mount paths
+        language: pygrep
+        entry: >-
+          engine_mount_point:\s*["']?(secret|secrets-external)["']?\s*$|secret/(data/|metadata/)?(apps|platform|infrastructure)/|secrets-external/
+        files: \.(ya?ml|j2|py|sh|md)$
+        exclude: '^\.pre-commit-config\.yaml$'
