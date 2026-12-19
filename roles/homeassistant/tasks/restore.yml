@@ -63,7 +63,7 @@
     # The Home Assistant container runs as the image's default root user (the compose file
     # sets no user:), so root-owned 0600 files stay readable to it.
     - name: Download the source Home Assistant backup
-      ansible.builtin.get_url:
+      ansible.builtin.uri:
         url: >-
           {{ homeassistant_restore_source_url | regex_replace('/+$', '')
              }}/api/backup/download/{{ homeassistant_restore_backup_id | urlencode
@@ -72,6 +72,7 @@
           Authorization: "Bearer {{ homeassistant_restore_source_token }}"
         unredirected_headers: [Authorization]
         follow_redirects: none
+        status_code: 200
         use_proxy: false
         validate_certs: true
         dest: >-
@@ -79,7 +80,6 @@
         owner: root
         group: root
         mode: "0600"
-        force: true
       no_log: true
 
     - name: Remove a stale Home Assistant restore result

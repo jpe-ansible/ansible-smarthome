@@ -224,7 +224,8 @@ def test_restore_source_url_requires_https_or_an_opted_in_rfc1918_http_host():
     condition = check["ansible.builtin.assert"]["that"][1]
     pattern = check["vars"]["homeassistant_restore_rfc1918_pattern"]
     download = _named_task(restore_block, "Download the source Home Assistant backup")
-    assert download["ansible.builtin.get_url"]["follow_redirects"] == "none"
+    assert download["ansible.builtin.uri"]["follow_redirects"] == "none"
+    assert download["ansible.builtin.uri"]["status_code"] == 200
 
     assert DEFAULTS["homeassistant_restore_allow_private_http_source"] is False
     for url, opt_in, expected in [
