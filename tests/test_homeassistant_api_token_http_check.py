@@ -4,12 +4,13 @@ resolved here and never hard-coded.
 Since jacobpevans.home_assistant 0.4.0 the reverse-proxy settings
 (use_x_forwarded_for, trusted_proxies) are applied over Home Assistant's
 WebSocket API instead of a rendered <config>/packages/http.yaml. That needs a
-long-lived access token, read at converge time from the OpenBao KV v2 bucket
-apps/homeassistant (field token) with the same controller-side pattern
-roles/grafana_stack/tasks/vmauth_token.yml uses: failed_when false on the
-read, then an assert that accepts ONLY an absent path as a read error. An
-absent path or field must yield an empty token, which makes the collection
-skip the http settings -- never a failure, never a logged value.
+long-lived access token, read at converge time from its grammar leaf with
+dryvist.homelab.secret_path. The published secrets arrangement supplies the
+zone, and the field is HOMEASSISTANT_MAIN_RW_API_TOKEN. The controller-side
+read follows roles/grafana_stack/tasks/vmauth_token.yml: failed_when false,
+then an assert that accepts ONLY an absent path as a read error. An absent
+path or field yields an empty token, which makes the collection skip the http
+settings -- never a failure, never a logged value.
 
 The check URL is the https URL the staged settings must survive (200 through
 the reverse proxy before promotion). It is composed from the published
@@ -53,15 +54,98 @@ def _render(value, variables):
     return templar.template(trust_as_template(value))
 
 
-def test_token_read_matches_the_vmauth_token_pattern():
+def test_token_leaf_defaults_name_the_homeassistant_grammar_parts():
+    assert DEFAULTS["homeassistant_api_token_leaf"] == {
+        "service": "homeassistant",
+        "instance": "main",
+        "access": "rw",
+    }
+    assert "zone" not in DEFAULTS["homeassistant_api_token_leaf"]
+    assert DEFAULTS["homeassistant_arrangement_mount"] == "config"
+    assert DEFAULTS["homeassistant_arrangement_path"] == "openbao/arrangement"
+
+
+def test_published_arrangement_read_uses_the_controller_side_pattern():
+    read = _task("Read the published secrets arrangement")
+    request = read["community.hashi_vault.vault_kv2_get"]
+    assert request == {
+        "url": "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}",
+        "auth_method": "token",
+        "token": "{{ lookup('env', 'BAO_TOKEN') }}",
+        "engine_mount_point": "{{ homeassistant_arrangement_mount }}",
+        "path": "{{ homeassistant_arrangement_path }}",
+        "ca_cert": "{{ openbao_ca_path }}",
+        "proxies": {"http": "", "https": ""},
+    }
+    assert read["register"] == "homeassistant_arrangement_read"
+    assert read["failed_when"] is False
+    assert read["delegate_to"] == "localhost"
+    assert read["connection"] == "local"
+    assert read["become"] is False
+    assert read["vars"]["ansible_become"] is False
+    assert read["check_mode"] is False
+    assert read["changed_when"] is False
+    assert read["no_log"] is True
+
+
+def test_arrangement_guard_requires_a_successful_read_with_a_services_list():
+    guard_task = _task("Require the published secrets arrangement services list")
+    guard = guard_task["ansible.builtin.assert"]
+    assert guard["fail_msg"] == (
+        "Reading the published secrets arrangement failed, so the Home Assistant "
+        "API token leaf cannot be resolved."
+    )
+    assert guard["quiet"] is True
+    assert guard_task["no_log"] is True
+    for result, expected in (
+        ({"secret": {"document": '{"services": [{"zone": "int"}]}' }}, [True, True]),
+        (
+            {"msg": "Forbidden", "secret": {"document": '{"services": []}'}},
+            [False, True],
+        ),
+        ({"secret": {"document": '{"other": []}'}}, [True, False]),
+        ({"secret": {"document": '{"services": {}}'}}, [True, False]),
+    ):
+        templar = Templar(
+            loader=DataLoader(), variables={"homeassistant_arrangement_read": result}
+        )
+        actual = [
+            templar.evaluate_conditional(trust_as_template(condition))
+            for condition in guard["that"]
+        ]
+        assert actual == expected, result
+
+
+def test_path_facts_use_the_shared_resolver_and_field_kind():
+    path_task = _task(
+        "Resolve the Home Assistant API token path from the published arrangement"
+    )
+    facts = path_task["ansible.builtin.set_fact"]
+    assert set(facts) == {
+        "homeassistant_api_token_mount",
+        "homeassistant_api_token_path",
+        "homeassistant_api_token_field",
+    }
+    assert path_task["no_log"] is True
+    assert "form='mount'" in facts["homeassistant_api_token_mount"]
+    assert "services=homeassistant_arrangement_services" in facts["homeassistant_api_token_mount"]
+    assert "form='path'" in facts["homeassistant_api_token_path"]
+    assert "services=homeassistant_arrangement_services" in facts["homeassistant_api_token_path"]
+    assert "combine({'kind': 'API_TOKEN'})" in facts["homeassistant_api_token_field"]
+    assert "form='field'" in facts["homeassistant_api_token_field"]
+    assert "dryvist.homelab.secret_path" in facts["homeassistant_api_token_field"]
+    assert "from_json).services" in path_task["vars"]["homeassistant_arrangement_services"]
+
+
+def test_token_read_uses_resolved_mount_and_path():
     read = _task("Read the Home Assistant API token from OpenBao")
     request = read["community.hashi_vault.vault_kv2_get"]
     assert request == {
         "url": "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}",
         "auth_method": "token",
         "token": "{{ lookup('env', 'BAO_TOKEN') }}",
-        "engine_mount_point": "secret",
-        "path": "apps/homeassistant",
+        "engine_mount_point": "{{ homeassistant_api_token_mount }}",
+        "path": "{{ homeassistant_api_token_path }}",
         "ca_cert": "{{ openbao_ca_path }}",
         "proxies": {"http": "", "https": ""},
     }
@@ -79,8 +163,16 @@ def test_token_never_appears_in_a_logged_fact_name():
     # The resolved fact carries the token; the task that sets it must be
     # no_log and the fact name static (never templated from secret material).
     resolve = _task("Resolve the Home Assistant API token")
-    assert resolve["no_log"] is True
     assert set(resolve["ansible.builtin.set_fact"]) == {"homeassistant_api_token"}
+
+
+def test_every_task_that_handles_token_material_is_no_log():
+    tasks = (
+        _task("Read the Home Assistant API token from OpenBao"),
+        _task("Reject Home Assistant API token read errors other than an absent path"),
+        _task("Resolve the Home Assistant API token"),
+    )
+    assert all(task["no_log"] is True for task in tasks)
 
 
 def test_only_an_absent_path_is_accepted_as_a_read_error():
@@ -94,15 +186,15 @@ def test_only_an_absent_path_is_accepted_as_a_read_error():
     ]
     assert guard_task["no_log"] is True
     for result, accepted in (
-        ({"msg": "Invalid or missing path ['apps/homeassistant']"}, True),
+        ({"msg": "Invalid or missing path ['homeassistant/main/rw']"}, True),
         (
-            {"msg": "Invalid or missing path ['apps/homeassistant'] with secret "
+            {"msg": "Invalid or missing path ['homeassistant/main/rw'] with secret "
              "version 'latest'. Check the path or secret version."},
             True,
         ),
         ({}, True),
-        ({"secret": {"token": SAMPLE_TOKEN}}, True),
-        ({"msg": "Forbidden: Permission Denied to path ['apps/homeassistant']."}, False),
+        ({"secret": {"HOMEASSISTANT_MAIN_RW_API_TOKEN": SAMPLE_TOKEN}}, True),
+        ({"msg": "Forbidden: Permission Denied to path ['homeassistant/main/rw']."}, False),
         ({"msg": "connection refused"}, False),
         ({"msg": "Internal Server Error"}, False),
     ):
@@ -110,16 +202,23 @@ def test_only_an_absent_path_is_accepted_as_a_read_error():
         assert templar.evaluate_conditional(trust_as_template(guard["that"][0])) is accepted, result
 
 
-def test_token_is_resolved_from_the_token_field_and_absent_yields_empty():
+def test_token_is_resolved_from_its_grammar_field_and_absent_yields_empty():
     resolve = _task("Resolve the Home Assistant API token")["ansible.builtin.set_fact"]
+    field = "HOMEASSISTANT_MAIN_RW_API_TOKEN"
     for response, expected in (
-        ({"msg": "Invalid or missing path ['apps/homeassistant']"}, ""),
+        ({"msg": "Invalid or missing path ['homeassistant/main/rw']"}, ""),
         ({"secret": None}, ""),
         ({"secret": {}}, ""),
         ({"secret": {"other_field": "x"}}, ""),
-        ({"secret": {"token": SAMPLE_TOKEN}}, SAMPLE_TOKEN),
+        ({"secret": {field: SAMPLE_TOKEN}}, SAMPLE_TOKEN),
     ):
-        templar = Templar(loader=DataLoader(), variables={"homeassistant_api_token_secret": response})
+        templar = Templar(
+            loader=DataLoader(),
+            variables={
+                "homeassistant_api_token_secret": response,
+                "homeassistant_api_token_field": field,
+            },
+        )
         resolved = {
             name: templar.template(trust_as_template(expression))
             for name, expression in resolve.items()

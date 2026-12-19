@@ -43,11 +43,19 @@ homeassistant_trusted_proxies: "{{ tofu_data['ingress_hosts'] | default([]) }}"
 
 # Home Assistant long-lived access token, handed to the collection role as
 # home_assistant_api_token. Overwritten by the OpenBao read in
-# tasks/api_token.yml (KV v2 apps path for this app, field token); the empty
-# default is what an operator sees when that read is absent, and the
-# collection then skips the http settings and prints a notice. Never a
-# literal here, and never logged.
+# tasks/api_token.yml; the empty default is what an operator sees when that
+# read or field is absent, and the collection then skips the http settings
+# and prints a notice. Never a literal here, and never logged.
 homeassistant_api_token: ""
+
+# The Home Assistant API token leaf, named by its grammar parts. The zone comes
+# from the published secrets arrangement through dryvist.homelab.secret_path.
+homeassistant_api_token_leaf:
+  service: homeassistant
+  instance: main
+  access: rw
+homeassistant_arrangement_mount: config
+homeassistant_arrangement_path: openbao/arrangement
 
 # The published ingress row that fronts this app, selected by its tofu table
 # key the way roles/traefik and roles/dashboard_catalog pick routes out of
