@@ -21,9 +21,22 @@
       ansible.builtin.assert:
         that:
           - homeassistant_restore_source_url | length > 0
-          - homeassistant_restore_source_url is match('^https://[^ ]+$')
-        fail_msg: An enabled Home Assistant restore requires an HTTPS source URL.
+          - >-
+            homeassistant_restore_source_url is match('^https://[^ ]+$')
+            or (homeassistant_restore_allow_private_http_source | bool
+                and homeassistant_restore_source_url is match('^http://[^ @%\\\\]+$')
+                and (homeassistant_restore_source_url | urlsplit('hostname'))
+                    is match(homeassistant_restore_rfc1918_pattern))
+        fail_msg: >-
+          An enabled Home Assistant restore requires an HTTPS source URL, or an
+          http:// source on an RFC1918 IPv4 address with
+          homeassistant_restore_allow_private_http_source set.
         quiet: true
+      vars:
+        # RFC1918 IPv4 addresses, each octet 0-255.
+        homeassistant_restore_rfc1918_pattern: "^(10(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}\
+          |172\\.(1[6-9]|2[0-9]|3[01])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){2}\
+          |192\\.168(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){2})$"
 
     - name: Reuse the Home Assistant API token resolved for the restore source
       ansible.builtin.set_fact:
@@ -50,7 +63,7 @@
     # The Home Assistant container runs as the image's default root user (the compose file
     # sets no user:), so root-owned 0600 files stay readable to it.
     - name: Download the source Home Assistant backup
-      ansible.builtin.get_url:
+      ansible.builtin.uri:
         url: >-
           {{ homeassistant_restore_source_url | regex_replace('/+$', '')
              }}/api/backup/download/{{ homeassistant_restore_backup_id | urlencode
@@ -58,6 +71,8 @@
         headers:
           Authorization: "Bearer {{ homeassistant_restore_source_token }}"
         unredirected_headers: [Authorization]
+        follow_redirects: none
+        status_code: 200
         use_proxy: false
         validate_certs: true
         dest: >-
@@ -65,7 +80,6 @@
         owner: root
         group: root
         mode: "0600"
-        force: true
       no_log: true
 
     - name: Remove a stale Home Assistant restore result
@@ -105,17 +119,20 @@
       delay: 5
       until: homeassistant_restore_readiness.status | default(0) in [200, 302]
       changed_when: false
+      when: not ansible_check_mode
 
     - name: Read the Home Assistant native restore result
       ansible.builtin.slurp:
         src: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
       register: homeassistant_restore_result_file
       changed_when: false
+      when: not ansible_check_mode
 
     - name: Parse the Home Assistant native restore result
       ansible.builtin.set_fact:
         homeassistant_restore_result: >-
           {{ homeassistant_restore_result_file.content | b64decode | from_json }}
+      when: not ansible_check_mode
 
     - name: Require a successful Home Assistant native restore
       ansible.builtin.assert:
@@ -124,6 +141,7 @@
           - homeassistant_restore_result.success is sameas true
         fail_msg: Home Assistant did not report a successful native restore.
         quiet: true
+      when: not ansible_check_mode
 
     - name: Mark the Home Assistant backup as restored
       ansible.builtin.file:

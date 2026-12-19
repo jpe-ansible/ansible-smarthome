@@ -295,9 +295,8 @@ def test_deploy_reads_the_token_before_the_collection_role_and_hands_it_both_inp
     assert import_index < deploy_index
     deploy = MAIN_TASKS[deploy_index]
     assert deploy["no_log"] is True
-    assert deploy["vars"]["home_assistant_api_token"] == (
-        "{{ homeassistant_api_token | default('', true) }}"
-    )
+    # Its value while a restore is pending is covered in test_homeassistant_restore.py.
+    assert "homeassistant_api_token | default('', true)" in deploy["vars"]["home_assistant_api_token"]
     assert deploy["vars"]["home_assistant_http_check_url"] == "{{ homeassistant_http_check_url }}"
 
 
