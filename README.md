@@ -20,7 +20,8 @@ The playbook resolves inventory dynamically. It has no static managed hosts.
 
 `playbooks/site.yml` deploys Bambuddy, a local Bambu Lab printer manager, with
 its own `bambuddy` tag. Run
-`ansible-playbook ... playbooks/site.yml --tags bambuddy` to deploy it. The play
+`ansible-playbook -i inventory/hosts.yml playbooks/site.yml --tags bambuddy`
+to deploy it. The play
 adds the printer and login from OpenBao through the
 `jacobpevans.home_assistant.bambuddy` collection role.
 

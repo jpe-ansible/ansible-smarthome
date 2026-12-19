@@ -61,6 +61,12 @@
       instance: main
       access: rw
       setting: SERIAL_NUMBER
+    bambuddy_printer_hostname_config_leaf:
+      config: true
+      service: bambu
+      instance: main
+      access: rw
+      setting: HOSTNAME
   pre_tasks:
     - name: Resolve Bambuddy credentials from OpenBao
       block:
@@ -92,6 +98,12 @@
                 field_fact: bambuddy_printer_serial_field
                 resolver_input: "{{ bambuddy_printer_serial_config_leaf }}"
                 field_input: "{{ bambuddy_printer_serial_config_leaf }}"
+              - result_fact: bambuddy_printer_hostname_read
+                mount_fact: bambuddy_printer_hostname_mount
+                path_fact: bambuddy_printer_hostname_path
+                field_fact: bambuddy_printer_hostname_field
+                resolver_input: "{{ bambuddy_printer_hostname_config_leaf }}"
+                field_input: "{{ bambuddy_printer_hostname_config_leaf }}"
 
         - name: Require Bambuddy and printer credentials
           ansible.builtin.assert:
@@ -99,6 +111,7 @@
               - bambuddy_admin_password_read.msg is not defined
               - bambuddy_printer_access_code_read.msg is not defined
               - bambuddy_printer_serial_read.msg is not defined
+              - bambuddy_printer_hostname_read.msg is not defined
               - >-
                 ((bambuddy_admin_password_read.secret | default({}, true))
                 .get(bambuddy_admin_password_field, '') | string | length) >= 8
@@ -108,6 +121,9 @@
               - >-
                 ((bambuddy_printer_serial_read.secret | default({}, true))
                 .get(bambuddy_printer_serial_field, '') | string | length) > 0
+              - >-
+                ((bambuddy_printer_hostname_read.secret | default({}, true))
+                .get(bambuddy_printer_hostname_field, '') | string | length) > 0
             fail_msg: >-
               The required Bambuddy or Bambu printer secrets could not be read.
             quiet: true
@@ -123,7 +139,9 @@
                 serial_number: >-
                   {{ (bambuddy_printer_serial_read.secret | default({}, true))
                      .get(bambuddy_printer_serial_field, '') }}
-                ip_address: "bambu-a1.{{ tofu_data.domain }}"
+                ip_address: >-
+                  {{ (bambuddy_printer_hostname_read.secret | default({}, true))
+                     .get(bambuddy_printer_hostname_field, '') }}
                 access_code: >-
                   {{ (bambuddy_printer_access_code_read.secret | default({}, true))
                      .get(bambuddy_printer_access_code_field, '') }}
