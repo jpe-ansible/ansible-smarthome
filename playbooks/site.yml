@@ -32,6 +32,28 @@
           vars:
             _isolated_play_name: homeassistant
 
+# Bambuddy, the local Bambu Lab printer manager, on the Home Assistant guest. A
+# play of its own, so `--tags bambuddy` converges it without touching Home
+# Assistant. The collection role assumes the Docker daemon the homeassistant
+# role's docker_engine dependency installs.
+- name: Configure Bambuddy
+  hosts: homeassistant_group
+  become: true
+  gather_facts: false
+  tags:
+    - bambuddy
+  tasks:
+    - name: Converge bambuddy (isolated — failure does not abort downstream plays)
+      block:
+        - name: Deploy Bambuddy via the jacobpevans.home_assistant collection
+          ansible.builtin.include_role:
+            name: jacobpevans.home_assistant.bambuddy
+      rescue:
+        - name: Record isolated failure and continue
+          ansible.builtin.include_tasks: tasks/record_isolated_failure.yml
+          vars:
+            _isolated_play_name: bambuddy
+
 - name: Fail the run if any isolated play recorded a failure
   hosts: localhost
   gather_facts: false

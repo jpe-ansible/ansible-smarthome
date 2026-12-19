@@ -16,6 +16,15 @@ nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-
 
 The playbook resolves inventory dynamically. It has no static managed hosts.
 
+## Bambuddy
+
+`playbooks/site.yml` also deploys Bambuddy, a local Bambu Lab printer manager,
+on the Home Assistant guest, from the `jacobpevans.home_assistant.bambuddy`
+collection role. Its play has its own `bambuddy` tag, so
+`ansible-playbook ... playbooks/site.yml --tags bambuddy` converges it without
+touching Home Assistant. The web UI listens on port 8000 of the guest; add the
+printer there, or through the role's `bambuddy_printers` list.
+
 ## Home Assistant backup restore
 
 The Home Assistant role can restore one backup from another instance through
