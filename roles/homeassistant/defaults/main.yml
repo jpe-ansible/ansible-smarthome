@@ -12,6 +12,9 @@ homeassistant_storage_driver: "overlay2"
 # backup ID idempotent across later converges.
 homeassistant_restore_enabled: false
 homeassistant_restore_source_url: ""
+# An http:// source is refused unless this is true and the source host is an RFC1918 IPv4 address. The API token
+# and the backup then cross the LAN unencrypted, so set it only as a run-time extra var for a one-time restore.
+homeassistant_restore_allow_private_http_source: false
 homeassistant_restore_backup_id: ""
 homeassistant_restore_agent_id: "hassio.local"
 homeassistant_restore_marker_path: >-
