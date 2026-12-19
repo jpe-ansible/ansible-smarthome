@@ -85,6 +85,8 @@
 
 - name: Push Govee automations through the Home Assistant API
   ansible.builtin.include_tasks: govee_automations.yml
+  vars:
+    homeassistant_govee_config_api: "http://localhost:{{ homeassistant_port }}/api/config/automation/config"
   when:
     - homeassistant_govee_automations_enabled | bool
     - homeassistant_api_token | default('', true) | length > 0
