@@ -9,81 +9,22 @@
 # token, which makes the collection skip the http settings and print a notice.
 # The token value is never logged: every token-bearing task uses no_log, and
 # the resolved fact name stays static.
-- name: Read the published secrets arrangement
-  community.hashi_vault.vault_kv2_get:
-    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-    auth_method: token
-    token: "{{ lookup('env', 'BAO_TOKEN') }}"
-    engine_mount_point: "{{ homeassistant_arrangement_mount }}"
-    path: "{{ homeassistant_arrangement_path }}"
-    ca_cert: "{{ openbao_ca_path }}"
-    proxies:
-      http: ""
-      https: ""
-  register: homeassistant_arrangement_read
-  check_mode: false
-  changed_when: false
-  failed_when: false
-  delegate_to: localhost
-  connection: local
-  become: false
+- name: Resolve the Home Assistant API token path from the published arrangement
+  ansible.builtin.include_tasks: "{{ role_path }}/../../playbooks/tasks/read_openbao_leaves.yml"
   vars:
-    ansible_become: false
-  no_log: true
-
-- name: Require the published secrets arrangement services list
-  ansible.builtin.assert:
-    that:
-      - homeassistant_arrangement_read.msg is not defined
-      - >-
-        ((homeassistant_arrangement_read.secret | default({})).document
-         | default('{}', true) | from_json).services | type_debug == 'list'
-    fail_msg: >-
+    openbao_arrangement_mount: "{{ homeassistant_arrangement_mount }}"
+    openbao_arrangement_path: "{{ homeassistant_arrangement_path }}"
+    openbao_arrangement_result_fact: homeassistant_arrangement_read
+    openbao_arrangement_failure_message: >-
       Reading the published secrets arrangement failed, so the Home Assistant
       API token leaf cannot be resolved.
-    quiet: true
-  no_log: true
-
-- name: Resolve the Home Assistant API token path from the published arrangement
-  ansible.builtin.set_fact:
-    homeassistant_api_token_mount: >-
-      {{ homeassistant_api_token_leaf
-         | dryvist.homelab.secret_path(form='mount',
-                                      services=homeassistant_arrangement_services) }}
-    homeassistant_api_token_path: >-
-      {{ homeassistant_api_token_leaf
-         | dryvist.homelab.secret_path(form='path',
-                                      services=homeassistant_arrangement_services) }}
-    homeassistant_api_token_field: >-
-      {{ homeassistant_api_token_leaf
-         | combine({'kind': 'API_TOKEN'})
-         | dryvist.homelab.secret_path(form='field') }}
-  vars:
-    homeassistant_arrangement_services: >-
-      {{ (homeassistant_arrangement_read.secret.document | from_json).services }}
-  no_log: true
-
-- name: Read the Home Assistant API token from OpenBao
-  community.hashi_vault.vault_kv2_get:
-    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-    auth_method: token
-    token: "{{ lookup('env', 'BAO_TOKEN') }}"
-    engine_mount_point: "{{ homeassistant_api_token_mount }}"
-    path: "{{ homeassistant_api_token_path }}"
-    ca_cert: "{{ openbao_ca_path }}"
-    proxies:
-      http: ""
-      https: ""
-  register: homeassistant_api_token_secret
-  check_mode: false
-  changed_when: false
-  failed_when: false
-  delegate_to: localhost
-  connection: local
-  become: false
-  vars:
-    ansible_become: false
-  no_log: true
+    openbao_secret_leaves:
+      - result_fact: homeassistant_api_token_secret
+        mount_fact: homeassistant_api_token_mount
+        path_fact: homeassistant_api_token_path
+        field_fact: homeassistant_api_token_field
+        resolver_input: "{{ homeassistant_api_token_leaf }}"
+        field_input: "{{ homeassistant_api_token_leaf | combine({'kind': 'API_TOKEN'}) }}"
 
 - name: Reject Home Assistant API token read errors other than an absent path
   ansible.builtin.assert:

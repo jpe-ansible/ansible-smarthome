@@ -32,10 +32,10 @@
           vars:
             _isolated_play_name: homeassistant
 
-# Bambuddy, the local Bambu Lab printer manager, on the Home Assistant guest. A
-# play of its own, so `--tags bambuddy` converges it without touching Home
-# Assistant. The collection role assumes the Docker daemon the homeassistant
-# role's docker_engine dependency installs.
+# Bambuddy, the local Bambu Lab printer manager. A play of its own, so
+# `--tags bambuddy` converges it without touching Home Assistant. The
+# collection role assumes the Docker daemon the homeassistant role's
+# docker_engine dependency installs.
 - name: Configure Bambuddy
   hosts: homeassistant_group
   become: true
@@ -64,148 +64,34 @@
   pre_tasks:
     - name: Resolve Bambuddy credentials from OpenBao
       block:
-        - name: Read the published secrets arrangement for Bambuddy
-          community.hashi_vault.vault_kv2_get:
-            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-            auth_method: token
-            token: "{{ lookup('env', 'BAO_TOKEN') }}"
-            engine_mount_point: "{{ bambuddy_arrangement_mount }}"
-            path: "{{ bambuddy_arrangement_path }}"
-            ca_cert: "{{ openbao_ca_path }}"
-            proxies:
-              http: ""
-              https: ""
-          register: bambuddy_arrangement_read
-          check_mode: false
-          changed_when: false
-          failed_when: false
-          delegate_to: localhost
-          connection: local
-          become: false
+        - name: Resolve and read Bambuddy secrets
+          ansible.builtin.include_tasks: tasks/read_openbao_leaves.yml
           vars:
-            ansible_become: false
-          no_log: true
-
-        - name: Require the published secrets arrangement services list for Bambuddy
-          ansible.builtin.assert:
-            that:
-              - bambuddy_arrangement_read.msg is not defined
-              - >-
-                ((bambuddy_arrangement_read.secret | default({})).document
-                 | default('{}', true) | from_json).services | type_debug == 'list'
-            fail_msg: >-
+            openbao_arrangement_mount: "{{ bambuddy_arrangement_mount }}"
+            openbao_arrangement_path: "{{ bambuddy_arrangement_path }}"
+            openbao_arrangement_result_fact: bambuddy_arrangement_read
+            openbao_arrangement_failure_message: >-
               Reading the published secrets arrangement failed, so the Bambuddy
               secrets cannot be resolved.
-            quiet: true
-          no_log: true
-
-        - name: Resolve Bambuddy secret paths from the published arrangement
-          ansible.builtin.set_fact:
-            bambuddy_admin_password_mount: >-
-              {{ bambuddy_admin_password_leaf
-                 | dryvist.homelab.secret_path(form='mount',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_admin_password_path: >-
-              {{ bambuddy_admin_password_leaf
-                 | dryvist.homelab.secret_path(form='path',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_admin_password_field: >-
-              {{ bambuddy_admin_password_leaf
-                 | combine({'kind': 'PASSWORD'})
-                 | dryvist.homelab.secret_path(form='field') }}
-            bambuddy_printer_access_code_mount: >-
-              {{ bambuddy_printer_access_code_leaf
-                 | dryvist.homelab.secret_path(form='mount',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_printer_access_code_path: >-
-              {{ bambuddy_printer_access_code_leaf
-                 | dryvist.homelab.secret_path(form='path',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_printer_access_code_field: >-
-              {{ bambuddy_printer_access_code_leaf
-                 | combine({'kind': 'PASSWORD'})
-                 | dryvist.homelab.secret_path(form='field') }}
-            bambuddy_printer_serial_mount: >-
-              {{ bambuddy_printer_serial_config_leaf
-                 | dryvist.homelab.secret_path(form='mount',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_printer_serial_path: >-
-              {{ bambuddy_printer_serial_config_leaf
-                 | dryvist.homelab.secret_path(form='path',
-                                              services=bambuddy_arrangement_services) }}
-            bambuddy_printer_serial_field: >-
-              {{ bambuddy_printer_serial_config_leaf
-                 | dryvist.homelab.secret_path(form='field') }}
-          vars:
-            bambuddy_arrangement_services: >-
-              {{ (bambuddy_arrangement_read.secret.document | from_json).services }}
-          no_log: true
-
-        - name: Read the Bambuddy administrator password from OpenBao
-          community.hashi_vault.vault_kv2_get:
-            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-            auth_method: token
-            token: "{{ lookup('env', 'BAO_TOKEN') }}"
-            engine_mount_point: "{{ bambuddy_admin_password_mount }}"
-            path: "{{ bambuddy_admin_password_path }}"
-            ca_cert: "{{ openbao_ca_path }}"
-            proxies:
-              http: ""
-              https: ""
-          register: bambuddy_admin_password_read
-          check_mode: false
-          changed_when: false
-          failed_when: false
-          delegate_to: localhost
-          connection: local
-          become: false
-          vars:
-            ansible_become: false
-          no_log: true
-
-        - name: Read the Bambu printer access code from OpenBao
-          community.hashi_vault.vault_kv2_get:
-            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-            auth_method: token
-            token: "{{ lookup('env', 'BAO_TOKEN') }}"
-            engine_mount_point: "{{ bambuddy_printer_access_code_mount }}"
-            path: "{{ bambuddy_printer_access_code_path }}"
-            ca_cert: "{{ openbao_ca_path }}"
-            proxies:
-              http: ""
-              https: ""
-          register: bambuddy_printer_access_code_read
-          check_mode: false
-          changed_when: false
-          failed_when: false
-          delegate_to: localhost
-          connection: local
-          become: false
-          vars:
-            ansible_become: false
-          no_log: true
-
-        - name: Read the Bambu printer serial number from OpenBao
-          community.hashi_vault.vault_kv2_get:
-            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-            auth_method: token
-            token: "{{ lookup('env', 'BAO_TOKEN') }}"
-            engine_mount_point: "{{ bambuddy_printer_serial_mount }}"
-            path: "{{ bambuddy_printer_serial_path }}"
-            ca_cert: "{{ openbao_ca_path }}"
-            proxies:
-              http: ""
-              https: ""
-          register: bambuddy_printer_serial_read
-          check_mode: false
-          changed_when: false
-          failed_when: false
-          delegate_to: localhost
-          connection: local
-          become: false
-          vars:
-            ansible_become: false
-          no_log: true
+            openbao_secret_leaves:
+              - result_fact: bambuddy_admin_password_read
+                mount_fact: bambuddy_admin_password_mount
+                path_fact: bambuddy_admin_password_path
+                field_fact: bambuddy_admin_password_field
+                resolver_input: "{{ bambuddy_admin_password_leaf }}"
+                field_input: "{{ bambuddy_admin_password_leaf | combine({'kind': 'PASSWORD'}) }}"
+              - result_fact: bambuddy_printer_access_code_read
+                mount_fact: bambuddy_printer_access_code_mount
+                path_fact: bambuddy_printer_access_code_path
+                field_fact: bambuddy_printer_access_code_field
+                resolver_input: "{{ bambuddy_printer_access_code_leaf }}"
+                field_input: "{{ bambuddy_printer_access_code_leaf | combine({'kind': 'PASSWORD'}) }}"
+              - result_fact: bambuddy_printer_serial_read
+                mount_fact: bambuddy_printer_serial_mount
+                path_fact: bambuddy_printer_serial_path
+                field_fact: bambuddy_printer_serial_field
+                resolver_input: "{{ bambuddy_printer_serial_config_leaf }}"
+                field_input: "{{ bambuddy_printer_serial_config_leaf }}"
 
         - name: Require Bambuddy and printer credentials
           ansible.builtin.assert:
@@ -215,7 +101,7 @@
               - bambuddy_printer_serial_read.msg is not defined
               - >-
                 ((bambuddy_admin_password_read.secret | default({}, true))
-                .get(bambuddy_admin_password_field, '') | string | length) >= 6
+                .get(bambuddy_admin_password_field, '') | string | length) >= 8
               - >-
                 ((bambuddy_printer_access_code_read.secret | default({}, true))
                 .get(bambuddy_printer_access_code_field, '') | string | length) > 0

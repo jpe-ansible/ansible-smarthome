@@ -38,6 +38,13 @@ from ansible.template import Templar, trust_as_template
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = ROOT / "roles/homeassistant"
 TOKEN_TASKS = yaml.safe_load((ROLE / "tasks/api_token.yml").read_text(encoding="utf-8"))
+OPENBAO_TASKS = yaml.safe_load(
+    (ROOT / "playbooks/tasks/read_openbao_leaves.yml").read_text(encoding="utf-8")
+)
+API_TOKEN_INCLUDE = next(
+    task for task in TOKEN_TASKS if "ansible.builtin.include_tasks" in task
+)
+API_TOKEN_INPUTS = API_TOKEN_INCLUDE["vars"]
 DEFAULTS = yaml.safe_load((ROLE / "defaults/main.yml").read_text(encoding="utf-8"))
 MAIN_TASKS = yaml.safe_load((ROLE / "tasks/main.yml").read_text(encoding="utf-8"))
 INGRESS_DOMAIN = "ingress.example.test"
@@ -46,7 +53,11 @@ SAMPLE_TOKEN = "fixture-homeassistant-token"
 
 
 def _task(name):
-    return next(task for task in TOKEN_TASKS if task.get("name") == name)
+    return next(
+        task
+        for task in TOKEN_TASKS + OPENBAO_TASKS
+        if task.get("name") == name
+    )
 
 
 def _render(value, variables):
@@ -66,18 +77,27 @@ def test_token_leaf_defaults_name_the_homeassistant_grammar_parts():
 
 
 def test_published_arrangement_read_uses_the_controller_side_pattern():
+    include_path = API_TOKEN_INCLUDE["ansible.builtin.include_tasks"]
+    assert include_path == (
+        "{{ role_path }}/../../playbooks/tasks/read_openbao_leaves.yml"
+    )
+    resolved_include_path = Path(include_path.replace("{{ role_path }}", str(ROLE)))
+    assert resolved_include_path.resolve() == (
+        ROOT / "playbooks/tasks/read_openbao_leaves.yml"
+    ).resolve()
+    assert resolved_include_path.is_file()
     read = _task("Read the published secrets arrangement")
     request = read["community.hashi_vault.vault_kv2_get"]
     assert request == {
         "url": "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}",
         "auth_method": "token",
         "token": "{{ lookup('env', 'BAO_TOKEN') }}",
-        "engine_mount_point": "{{ homeassistant_arrangement_mount }}",
-        "path": "{{ homeassistant_arrangement_path }}",
+        "engine_mount_point": "{{ openbao_arrangement_mount }}",
+        "path": "{{ openbao_arrangement_path }}",
         "ca_cert": "{{ openbao_ca_path }}",
         "proxies": {"http": "", "https": ""},
     }
-    assert read["register"] == "homeassistant_arrangement_read"
+    assert read["register"] == "openbao_arrangement_read"
     assert read["failed_when"] is False
     assert read["delegate_to"] == "localhost"
     assert read["connection"] == "local"
@@ -86,15 +106,34 @@ def test_published_arrangement_read_uses_the_controller_side_pattern():
     assert read["check_mode"] is False
     assert read["changed_when"] is False
     assert read["no_log"] is True
+    assert (
+        API_TOKEN_INPUTS["openbao_arrangement_mount"]
+        == "{{ homeassistant_arrangement_mount }}"
+    )
+    assert (
+        API_TOKEN_INPUTS["openbao_arrangement_path"]
+        == "{{ homeassistant_arrangement_path }}"
+    )
+    assert (
+        API_TOKEN_INPUTS["openbao_arrangement_result_fact"]
+        == "homeassistant_arrangement_read"
+    )
+
+    publish = _task("Publish the requested arrangement result fact")
+    assert publish["ansible.builtin.set_fact"] == {
+        "{{ openbao_arrangement_result_fact }}": "{{ openbao_arrangement_read }}"
+    }
+    assert publish["no_log"] is True
 
 
 def test_arrangement_guard_requires_a_successful_read_with_a_services_list():
     guard_task = _task("Require the published secrets arrangement services list")
     guard = guard_task["ansible.builtin.assert"]
-    assert guard["fail_msg"] == (
+    assert API_TOKEN_INPUTS["openbao_arrangement_failure_message"] == (
         "Reading the published secrets arrangement failed, so the Home Assistant "
         "API token leaf cannot be resolved."
     )
+    assert guard["fail_msg"] == "{{ openbao_arrangement_failure_message }}"
     assert guard["quiet"] is True
     assert guard_task["no_log"] is True
     for result, expected in (
@@ -107,7 +146,11 @@ def test_arrangement_guard_requires_a_successful_read_with_a_services_list():
         ({"secret": {"document": '{"services": {}}'}}, [True, False]),
     ):
         templar = Templar(
-            loader=DataLoader(), variables={"homeassistant_arrangement_read": result}
+            loader=DataLoader(),
+            variables={
+                "openbao_arrangement_result_fact": "homeassistant_arrangement_read",
+                "homeassistant_arrangement_read": result,
+            },
         )
         actual = [
             templar.evaluate_conditional(trust_as_template(condition))
@@ -117,35 +160,41 @@ def test_arrangement_guard_requires_a_successful_read_with_a_services_list():
 
 
 def test_path_facts_use_the_shared_resolver_and_field_kind():
-    path_task = _task(
-        "Resolve the Home Assistant API token path from the published arrangement"
-    )
+    path_task = _task("Resolve requested OpenBao leaf paths")
     facts = path_task["ansible.builtin.set_fact"]
     assert set(facts) == {
-        "homeassistant_api_token_mount",
-        "homeassistant_api_token_path",
-        "homeassistant_api_token_field",
+        "{{ item.mount_fact }}",
+        "{{ item.path_fact }}",
+        "{{ item.field_fact }}",
     }
     assert path_task["no_log"] is True
-    assert "form='mount'" in facts["homeassistant_api_token_mount"]
-    assert "services=homeassistant_arrangement_services" in facts["homeassistant_api_token_mount"]
-    assert "form='path'" in facts["homeassistant_api_token_path"]
-    assert "services=homeassistant_arrangement_services" in facts["homeassistant_api_token_path"]
-    assert "combine({'kind': 'API_TOKEN'})" in facts["homeassistant_api_token_field"]
-    assert "form='field'" in facts["homeassistant_api_token_field"]
-    assert "dryvist.homelab.secret_path" in facts["homeassistant_api_token_field"]
-    assert "from_json).services" in path_task["vars"]["homeassistant_arrangement_services"]
+    assert "form='mount'" in facts["{{ item.mount_fact }}"]
+    assert "services=openbao_arrangement_services" in facts["{{ item.mount_fact }}"]
+    assert "form='path'" in facts["{{ item.path_fact }}"]
+    assert "services=openbao_arrangement_services" in facts["{{ item.path_fact }}"]
+    assert "form='field'" in facts["{{ item.field_fact }}"]
+    assert "dryvist.homelab.secret_path" in facts["{{ item.field_fact }}"]
+    assert "from_json).services" in path_task["vars"]["openbao_arrangement_services"]
+    leaf = API_TOKEN_INPUTS["openbao_secret_leaves"][0]
+    assert leaf == {
+        "result_fact": "homeassistant_api_token_secret",
+        "mount_fact": "homeassistant_api_token_mount",
+        "path_fact": "homeassistant_api_token_path",
+        "field_fact": "homeassistant_api_token_field",
+        "resolver_input": "{{ homeassistant_api_token_leaf }}",
+        "field_input": "{{ homeassistant_api_token_leaf | combine({'kind': 'API_TOKEN'}) }}",
+    }
 
 
 def test_token_read_uses_resolved_mount_and_path():
-    read = _task("Read the Home Assistant API token from OpenBao")
+    read = _task("Read requested OpenBao secret leaves")
     request = read["community.hashi_vault.vault_kv2_get"]
     assert request == {
         "url": "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}",
         "auth_method": "token",
         "token": "{{ lookup('env', 'BAO_TOKEN') }}",
-        "engine_mount_point": "{{ homeassistant_api_token_mount }}",
-        "path": "{{ homeassistant_api_token_path }}",
+        "engine_mount_point": "{{ lookup('vars', item.mount_fact) }}",
+        "path": "{{ lookup('vars', item.path_fact) }}",
         "ca_cert": "{{ openbao_ca_path }}",
         "proxies": {"http": "", "https": ""},
     }
@@ -157,6 +206,20 @@ def test_token_read_uses_resolved_mount_and_path():
     assert read["check_mode"] is False
     assert read["changed_when"] is False
     assert read["no_log"] is True
+    assert read["loop"] == "{{ openbao_secret_leaves }}"
+    assert read["register"] == "openbao_secret_leaf_reads"
+
+    publish = _task("Publish requested OpenBao secret result facts")
+    assert set(publish["ansible.builtin.set_fact"]) == {"{{ item.item.result_fact }}"}
+    result_expression = " ".join(
+        publish["ansible.builtin.set_fact"]["{{ item.item.result_fact }}"].split()
+    )
+    assert result_expression == (
+        "{{ item | dict2items | rejectattr('key', 'in', ['item', "
+        "'ansible_loop_var']) | items2dict }}"
+    )
+    assert publish["loop"] == "{{ openbao_secret_leaf_reads.results }}"
+    assert publish["no_log"] is True
 
 
 def test_token_never_appears_in_a_logged_fact_name():
@@ -168,7 +231,8 @@ def test_token_never_appears_in_a_logged_fact_name():
 
 def test_every_task_that_handles_token_material_is_no_log():
     tasks = (
-        _task("Read the Home Assistant API token from OpenBao"),
+        _task("Read requested OpenBao secret leaves"),
+        _task("Publish requested OpenBao secret result facts"),
         _task("Reject Home Assistant API token read errors other than an absent path"),
         _task("Resolve the Home Assistant API token"),
     )

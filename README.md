@@ -18,14 +18,11 @@ The playbook resolves inventory dynamically. It has no static managed hosts.
 
 ## Bambuddy
 
-`playbooks/site.yml` also deploys Bambuddy, a local Bambu Lab printer manager,
-on the Home Assistant guest, from the `jacobpevans.home_assistant.bambuddy`
-collection role. Its play has its own `bambuddy` tag, so
-`ansible-playbook ... playbooks/site.yml --tags bambuddy` converges it without
-touching Home Assistant. The play adds the household's A1 printer and turns on
-Bambuddy's login using OpenBao's `int/bambuddy/main/rw` for the admin password,
-`ext-smarthome/bambu/main/rw` for the printer access code, and
-`config/ext-smarthome/bambu/main/rw` for its serial number.
+`playbooks/site.yml` deploys Bambuddy, a local Bambu Lab printer manager, with
+its own `bambuddy` tag. Run
+`ansible-playbook ... playbooks/site.yml --tags bambuddy` to deploy it. The play
+adds the printer and login from OpenBao through the
+`jacobpevans.home_assistant.bambuddy` collection role.
 
 ## Home Assistant backup restore
 
