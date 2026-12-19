@@ -32,6 +32,143 @@
           vars:
             _isolated_play_name: homeassistant
 
+# Bambuddy, the local Bambu Lab printer manager. A play of its own, so
+# `--tags bambuddy` converges it without touching Home Assistant. The
+# collection role assumes the Docker daemon the homeassistant role's
+# docker_engine dependency installs.
+- name: Configure Bambuddy
+  hosts: homeassistant_group
+  become: true
+  gather_facts: false
+  tags:
+    - bambuddy
+  vars:
+    bambuddy_auth_enabled: true
+    bambuddy_admin_username: admin
+    bambuddy_arrangement_mount: config
+    bambuddy_arrangement_path: openbao/arrangement
+    bambuddy_admin_password_leaf:
+      service: bambuddy
+      instance: main
+      access: rw
+    bambuddy_printer_access_code_leaf:
+      service: bambu
+      instance: main
+      access: rw
+    bambuddy_printer_serial_config_leaf:
+      config: true
+      service: bambu
+      instance: main
+      access: rw
+      setting: SERIAL_NUMBER
+    bambuddy_printer_hostname_config_leaf:
+      config: true
+      service: bambu
+      instance: main
+      access: rw
+      setting: HOSTNAME
+  pre_tasks:
+    - name: Resolve Bambuddy credentials from OpenBao
+      block:
+        - name: Resolve and read Bambuddy secrets
+          ansible.builtin.include_tasks: tasks/read_openbao_leaves.yml
+          vars:
+            openbao_arrangement_mount: "{{ bambuddy_arrangement_mount }}"
+            openbao_arrangement_path: "{{ bambuddy_arrangement_path }}"
+            openbao_arrangement_result_fact: bambuddy_arrangement_read
+            openbao_arrangement_failure_message: >-
+              Reading the published secrets arrangement failed, so the Bambuddy
+              secrets cannot be resolved.
+            openbao_secret_leaves:
+              - result_fact: bambuddy_admin_password_read
+                mount_fact: bambuddy_admin_password_mount
+                path_fact: bambuddy_admin_password_path
+                field_fact: bambuddy_admin_password_field
+                resolver_input: "{{ bambuddy_admin_password_leaf }}"
+                field_input: "{{ bambuddy_admin_password_leaf | combine({'kind': 'PASSWORD'}) }}"
+              - result_fact: bambuddy_printer_access_code_read
+                mount_fact: bambuddy_printer_access_code_mount
+                path_fact: bambuddy_printer_access_code_path
+                field_fact: bambuddy_printer_access_code_field
+                resolver_input: "{{ bambuddy_printer_access_code_leaf }}"
+                field_input: "{{ bambuddy_printer_access_code_leaf | combine({'kind': 'PASSWORD'}) }}"
+              - result_fact: bambuddy_printer_serial_read
+                mount_fact: bambuddy_printer_serial_mount
+                path_fact: bambuddy_printer_serial_path
+                field_fact: bambuddy_printer_serial_field
+                resolver_input: "{{ bambuddy_printer_serial_config_leaf }}"
+                field_input: "{{ bambuddy_printer_serial_config_leaf }}"
+              - result_fact: bambuddy_printer_hostname_read
+                mount_fact: bambuddy_printer_hostname_mount
+                path_fact: bambuddy_printer_hostname_path
+                field_fact: bambuddy_printer_hostname_field
+                resolver_input: "{{ bambuddy_printer_hostname_config_leaf }}"
+                field_input: "{{ bambuddy_printer_hostname_config_leaf }}"
+
+        - name: Require Bambuddy and printer credentials
+          ansible.builtin.assert:
+            that:
+              - bambuddy_admin_password_read.msg is not defined
+              - bambuddy_printer_access_code_read.msg is not defined
+              - bambuddy_printer_serial_read.msg is not defined
+              - bambuddy_printer_hostname_read.msg is not defined
+              - >-
+                ((bambuddy_admin_password_read.secret | default({}, true))
+                .get(bambuddy_admin_password_field, '') | string | length) >= 8
+              - >-
+                ((bambuddy_printer_access_code_read.secret | default({}, true))
+                .get(bambuddy_printer_access_code_field, '') | string | length) > 0
+              - >-
+                ((bambuddy_printer_serial_read.secret | default({}, true))
+                .get(bambuddy_printer_serial_field, '') | string | length) > 0
+              - >-
+                ((bambuddy_printer_hostname_read.secret | default({}, true))
+                .get(bambuddy_printer_hostname_field, '') | string | length) > 0
+            fail_msg: >-
+              The required Bambuddy or Bambu printer secrets could not be read.
+            quiet: true
+          no_log: true
+
+        - name: Configure Bambuddy login and printer values
+          ansible.builtin.set_fact:
+            bambuddy_admin_password: >-
+              {{ (bambuddy_admin_password_read.secret | default({}, true))
+                 .get(bambuddy_admin_password_field, '') }}
+            bambuddy_printers:
+              - name: A1
+                serial_number: >-
+                  {{ (bambuddy_printer_serial_read.secret | default({}, true))
+                     .get(bambuddy_printer_serial_field, '') }}
+                ip_address: >-
+                  {{ (bambuddy_printer_hostname_read.secret | default({}, true))
+                     .get(bambuddy_printer_hostname_field, '') }}
+                access_code: >-
+                  {{ (bambuddy_printer_access_code_read.secret | default({}, true))
+                     .get(bambuddy_printer_access_code_field, '') }}
+          no_log: true
+      rescue:
+        - name: Mark Bambuddy secret resolution as failed
+          ansible.builtin.set_fact:
+            bambuddy_secret_resolution_failed: true
+
+        - name: Record isolated failure and continue
+          ansible.builtin.include_tasks: tasks/record_isolated_failure.yml
+          vars:
+            _isolated_play_name: bambuddy
+  tasks:
+    - name: Converge bambuddy (isolated — failure does not abort downstream plays)
+      block:
+        - name: Deploy Bambuddy via the jacobpevans.home_assistant collection
+          ansible.builtin.include_role:
+            name: jacobpevans.home_assistant.bambuddy
+          when: not (bambuddy_secret_resolution_failed | default(false) | bool)
+          no_log: true
+      rescue:
+        - name: Record isolated failure and continue
+          ansible.builtin.include_tasks: tasks/record_isolated_failure.yml
+          vars:
+            _isolated_play_name: bambuddy
+
 - name: Fail the run if any isolated play recorded a failure
   hosts: localhost
   gather_facts: false

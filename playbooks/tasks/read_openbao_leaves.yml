@@ -1,0 +1,89 @@
+---
+- name: Read the published secrets arrangement
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
+    auth_method: token
+    token: "{{ lookup('env', 'BAO_TOKEN') }}"
+    engine_mount_point: "{{ openbao_arrangement_mount }}"
+    path: "{{ openbao_arrangement_path }}"
+    ca_cert: "{{ openbao_ca_path }}"
+    proxies:
+      http: ""
+      https: ""
+  register: openbao_arrangement_read
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  delegate_to: localhost
+  connection: local
+  become: false
+  vars:
+    ansible_become: false
+  no_log: true
+
+- name: Publish the requested arrangement result fact
+  ansible.builtin.set_fact:
+    "{{ openbao_arrangement_result_fact }}": "{{ openbao_arrangement_read }}"
+  no_log: true
+
+- name: Require the published secrets arrangement services list
+  ansible.builtin.assert:
+    that:
+      - lookup('vars', openbao_arrangement_result_fact).msg is not defined
+      - >-
+        ((lookup('vars', openbao_arrangement_result_fact).secret | default({})).document
+         | default('{}', true) | from_json).services | type_debug == 'list'
+    fail_msg: "{{ openbao_arrangement_failure_message }}"
+    quiet: true
+  no_log: true
+
+- name: Resolve requested OpenBao leaf paths
+  ansible.builtin.set_fact:
+    "{{ item.mount_fact }}": >-
+      {{ item.resolver_input
+         | dryvist.homelab.secret_path(form='mount',
+                                      services=openbao_arrangement_services) }}
+    "{{ item.path_fact }}": >-
+      {{ item.resolver_input
+         | dryvist.homelab.secret_path(form='path',
+                                      services=openbao_arrangement_services) }}
+    "{{ item.field_fact }}": >-
+      {{ item.field_input | dryvist.homelab.secret_path(form='field') }}
+  loop: "{{ openbao_secret_leaves }}"
+  vars:
+    openbao_arrangement_services: >-
+      {{ (lookup('vars', openbao_arrangement_result_fact).secret.document
+          | from_json).services }}
+  no_log: true
+
+- name: Read requested OpenBao secret leaves
+  community.hashi_vault.vault_kv2_get:
+    url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
+    auth_method: token
+    token: "{{ lookup('env', 'BAO_TOKEN') }}"
+    engine_mount_point: "{{ lookup('vars', item.mount_fact) }}"
+    path: "{{ lookup('vars', item.path_fact) }}"
+    ca_cert: "{{ openbao_ca_path }}"
+    proxies:
+      http: ""
+      https: ""
+  register: openbao_secret_leaf_reads
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  delegate_to: localhost
+  connection: local
+  become: false
+  vars:
+    ansible_become: false
+  loop: "{{ openbao_secret_leaves }}"
+  no_log: true
+
+- name: Publish requested OpenBao secret result facts
+  ansible.builtin.set_fact:
+    "{{ item.item.result_fact }}": >-
+      {{ item | dict2items
+         | rejectattr('key', 'in', ['item', 'ansible_loop_var'])
+         | items2dict }}
+  loop: "{{ openbao_secret_leaf_reads.results }}"
+  no_log: true
