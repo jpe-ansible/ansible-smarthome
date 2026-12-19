@@ -50,7 +50,7 @@
 - name: Deploy Home Assistant via the jacobpevans.home_assistant collection
   ansible.builtin.include_role:
     name: jacobpevans.home_assistant.home_assistant
-  vars: &homeassistant_collection_vars
+  vars:
     home_assistant_base_dir: "{{ homeassistant_data_dir }}"
     home_assistant_container_name: "{{ homeassistant_container_name }}"
     home_assistant_port: "{{ homeassistant_port }}"
@@ -70,8 +70,13 @@
   ansible.builtin.include_role:
     name: jacobpevans.home_assistant.home_assistant
   vars:
-    <<: *homeassistant_collection_vars
+    home_assistant_base_dir: "{{ homeassistant_data_dir }}"
+    home_assistant_container_name: "{{ homeassistant_container_name }}"
+    home_assistant_port: "{{ homeassistant_port }}"
+    home_assistant_timezone: "{{ homeassistant_tz }}"
+    home_assistant_trusted_proxies: "{{ homeassistant_trusted_proxies if homeassistant_http_proxy_enabled else [] }}"
     home_assistant_api_token: "{{ homeassistant_api_token | default('', true) }}"
+    home_assistant_http_check_url: "{{ homeassistant_http_check_url }}"
   no_log: true
   when:
     - homeassistant_restore_pending | bool
