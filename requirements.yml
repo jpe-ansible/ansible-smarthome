@@ -13,7 +13,7 @@ collections:
 
   # Shared inventory resolution uses S3 and secret-store lookups.
   - name: amazon.aws
-    version: "12.1.0"
+    version: "12.2.0"
   - name: community.hashi_vault
     version: "7.1.0"
 
@@ -25,4 +25,4 @@ collections:
 
   # Docker-in-LXC and Home Assistant container deployment.
   - name: community.docker
-    version: "5.4.1"
+    version: "5.4.2"
