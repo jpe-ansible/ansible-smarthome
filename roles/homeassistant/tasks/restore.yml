@@ -47,6 +47,8 @@
         group: root
         mode: "0755"
 
+    # The Home Assistant container runs as the image's default root user (the compose file
+    # sets no user:), so root-owned 0600 files stay readable to it.
     - name: Download the source Home Assistant backup
       ansible.builtin.get_url:
         url: >-

@@ -46,6 +46,11 @@ at or above the version recorded in a backup.
 
 ## Validate
 
+The tests check that the restore instruction carries exactly the keys Home Assistant Core reads
+(`path`, `password`, `remove_after_restore`, `restore_database`, `restore_homeassistant`) from
+`homeassistant/backup_restore.py`'s `RestoreBackupFileContent`, and that every restore action is
+gated by the marker. The end-to-end restore runs only in the cutover converge, not in CI.
+
 ```sh
 nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/site.yml
 nix develop --command ansible-lint
