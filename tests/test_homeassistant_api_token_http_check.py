@@ -126,6 +126,7 @@ def test_path_facts_use_the_shared_resolver_and_field_kind():
         "homeassistant_api_token_path",
         "homeassistant_api_token_field",
     }
+    assert path_task["no_log"] is True
     assert "form='mount'" in facts["homeassistant_api_token_mount"]
     assert "services=homeassistant_arrangement_services" in facts["homeassistant_api_token_mount"]
     assert "form='path'" in facts["homeassistant_api_token_path"]

@@ -61,6 +61,7 @@
   vars:
     homeassistant_arrangement_services: >-
       {{ (homeassistant_arrangement_read.secret.document | from_json).services }}
+  no_log: true
 
 - name: Read the Home Assistant API token from OpenBao
   community.hashi_vault.vault_kv2_get:
