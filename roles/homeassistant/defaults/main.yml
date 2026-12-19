@@ -7,6 +7,17 @@ homeassistant_data_dir: /opt/homeassistant
 # Native overlayfs works on OpenZFS 2.2+ without a FUSE daemon in the backup freeze path.
 homeassistant_storage_driver: "overlay2"
 
+# Restores one Home Assistant backup from another instance through Home
+# Assistant Core's startup restore mechanism. The marker makes a successful
+# backup ID idempotent across later converges.
+homeassistant_restore_enabled: false
+homeassistant_restore_source_url: ""
+homeassistant_restore_backup_id: ""
+homeassistant_restore_agent_id: "hassio.local"
+homeassistant_restore_marker_path: >-
+  {{ homeassistant_data_dir }}/.restore-{{ homeassistant_restore_backup_id }}.done
+homeassistant_restore_readiness_timeout: 300
+
 # Companion services shipped by the jacobpevans.home_assistant collection.
 # Each flag deploys the collection role of the same name alongside Home
 # Assistant on the same guest (tasks/main.yml), with a Compose project

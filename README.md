@@ -16,6 +16,23 @@ nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-
 
 The playbook resolves inventory dynamically. It has no static managed hosts.
 
+## Home Assistant backup restore
+
+The Home Assistant role can restore one backup from another instance through
+Home Assistant Core's native startup restore mechanism. Restore is disabled by
+default. Set `homeassistant_restore_enabled` to `true`, provide
+`homeassistant_restore_source_url` and `homeassistant_restore_backup_id`, and
+keep the API token in OpenBao. The role reuses the token resolved by
+`roles/homeassistant/tasks/api_token.yml`; it does not accept a separate
+restore-token variable.
+
+A successful restore creates
+`<homeassistant_data_dir>/.restore-<backup-id>.done`. Later converges skip that
+backup ID. Choose a different ID to restore a different backup. The current
+Home Assistant collection tag sets `home_assistant_version` to `2026.12.2`,
+which meets the minimum version required by the backup contract; keep the image
+at or above the version recorded in a backup.
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`
@@ -28,6 +45,11 @@ The playbook resolves inventory dynamically. It has no static managed hosts.
 - `TOFU_INVENTORY_S3_URI`
 
 ## Validate
+
+The tests check that the restore instruction carries exactly the keys Home Assistant Core reads
+(`path`, `password`, `remove_after_restore`, `restore_database`, `restore_homeassistant`) from
+`homeassistant/backup_restore.py`'s `RestoreBackupFileContent`, and that every restore action is
+gated by the marker. The end-to-end restore runs only in the cutover converge, not in CI.
 
 ```sh
 nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-playbook --syntax-check -i inventory/hosts.yml playbooks/site.yml

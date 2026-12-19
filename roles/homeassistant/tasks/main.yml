@@ -44,6 +44,10 @@
     home_assistant_http_check_url: "{{ homeassistant_http_check_url }}"
   no_log: true
 
+- name: Restore one Home Assistant backup through Home Assistant Core
+  ansible.builtin.include_tasks: restore.yml
+  when: homeassistant_restore_enabled | bool
+
 # Opt-in companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same
 # name on this guest; every flag defaults to false, so nothing below runs
