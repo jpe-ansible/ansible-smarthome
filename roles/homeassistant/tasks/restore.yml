@@ -24,7 +24,7 @@
           - >-
             homeassistant_restore_source_url is match('^https://[^ ]+$')
             or (homeassistant_restore_allow_private_http_source | bool
-                and homeassistant_restore_source_url is match('^http://[^ ]+$')
+                and homeassistant_restore_source_url is match('^http://[^ @%\\\\]+$')
                 and (homeassistant_restore_source_url | urlsplit('hostname'))
                     is match(homeassistant_restore_rfc1918_pattern))
         fail_msg: >-
@@ -33,11 +33,10 @@
           homeassistant_restore_allow_private_http_source set.
         quiet: true
       vars:
-        homeassistant_restore_octet: (25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])
-        homeassistant_restore_rfc1918_pattern: >-
-          {{ '^(10(\.' ~ homeassistant_restore_octet ~ '){3}'
-             ~ '|172\.(1[6-9]|2[0-9]|3[01])(\.' ~ homeassistant_restore_octet ~ '){2}'
-             ~ '|192\.168(\.' ~ homeassistant_restore_octet ~ '){2})$' }}
+        # RFC1918 IPv4 addresses, each octet 0-255.
+        homeassistant_restore_rfc1918_pattern: "^(10(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}\
+          |172\\.(1[6-9]|2[0-9]|3[01])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){2}\
+          |192\\.168(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){2})$"
 
     - name: Reuse the Home Assistant API token resolved for the restore source
       ansible.builtin.set_fact:
@@ -72,6 +71,7 @@
         headers:
           Authorization: "Bearer {{ homeassistant_restore_source_token }}"
         unredirected_headers: [Authorization]
+        follow_redirects: none
         use_proxy: false
         validate_certs: true
         dest: >-

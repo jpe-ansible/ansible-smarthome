@@ -76,6 +76,7 @@
   when:
     - homeassistant_restore_pending | bool
     - not ansible_check_mode
+    - homeassistant_restore_result.success | default(false) is sameas true
 
 # Opt-in companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same

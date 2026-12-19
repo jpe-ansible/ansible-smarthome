@@ -198,12 +198,16 @@ def test_pending_restore_defers_the_http_settings_until_after_the_restore():
     }
     assert _template(apply["vars"]["home_assistant_api_token"], {"homeassistant_api_token": "t"}) == "t"
     assert apply["no_log"] is True
-    for is_pending, check_mode, expected in [
-        (True, False, True),
-        (True, True, False),
-        (False, False, False),
+    for is_pending, check_mode, result, expected in [
+        (True, False, {"success": True}, True),
+        (True, False, {"success": False}, False),
+        (True, False, None, False),
+        (True, True, {"success": True}, False),
+        (False, False, {"success": True}, False),
     ]:
         variables = {"homeassistant_restore_pending": is_pending, "ansible_check_mode": check_mode}
+        if result is not None:
+            variables["homeassistant_restore_result"] = result
         assert all(_evaluate(condition, variables) for condition in apply["when"]) is expected
 
 
@@ -213,10 +217,9 @@ def test_restore_source_url_requires_https_or_an_opted_in_rfc1918_http_host():
     )["block"]
     check = _named_task(restore_block, "Validate the Home Assistant restore source URL")
     condition = check["ansible.builtin.assert"]["that"][1]
-    pattern = _template(
-        check["vars"]["homeassistant_restore_rfc1918_pattern"],
-        {"homeassistant_restore_octet": check["vars"]["homeassistant_restore_octet"]},
-    ).strip()
+    pattern = check["vars"]["homeassistant_restore_rfc1918_pattern"]
+    download = _named_task(restore_block, "Download the source Home Assistant backup")
+    assert download["ansible.builtin.get_url"]["follow_redirects"] == "none"
 
     assert DEFAULTS["homeassistant_restore_allow_private_http_source"] is False
     for url, opt_in, expected in [
@@ -232,6 +235,10 @@ def test_restore_source_url_requires_https_or_an_opted_in_rfc1918_http_host():
         ("http://192.168.1.300", True, False),
         ("http://10.0.0.1.example.com", True, False),
         ("http://ha.example.com", True, False),
+        ("http://10.0.0.1@ha.example.com", True, False),
+        ("http://ha.example.com@10.0.0.1", True, False),
+        ("http://10.0.0.1%2F@ha.example.com", True, False),
+        ("http://10.0.0.1\\@ha.example.com", True, False),
     ]:
         variables = {
             "homeassistant_restore_source_url": url,
