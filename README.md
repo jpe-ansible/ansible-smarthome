@@ -22,8 +22,10 @@ The playbook resolves inventory dynamically. It has no static managed hosts.
 on the Home Assistant guest, from the `jacobpevans.home_assistant.bambuddy`
 collection role. Its play has its own `bambuddy` tag, so
 `ansible-playbook ... playbooks/site.yml --tags bambuddy` converges it without
-touching Home Assistant. The web UI listens on port 8000 of the guest; add the
-printer there, or through the role's `bambuddy_printers` list.
+touching Home Assistant. The play adds the household's A1 printer and turns on
+Bambuddy's login using OpenBao's `int/bambuddy/main/rw` for the admin password,
+`ext-smarthome/bambu/main/rw` for the printer access code, and
+`config/ext-smarthome/bambu/main/rw` for its serial number.
 
 ## Home Assistant backup restore
 
