@@ -192,6 +192,9 @@
             is search("selectattr\('state', 'equalto', 'on'\)")
           - >-
             homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
+            is search("is_state\\('sun.sun', 'above_horizon'\\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
             is search("next_setting")
           - >-
             homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
@@ -213,17 +216,29 @@
         - name: Set the fixed sun inputs for brightness template cases
           ansible.builtin.set_fact:
             homeassistant_test_govee_brightness_cases:
-              - name: day
-                elevation: 2
-                now: 131800
+              - name: above_horizon_before_sunset
+                sun_state: above_horizon
+                now: 113500
+                next_setting: 113600
+                next_rising: 150000
                 expected: 100
-              - name: midnight
-                elevation: -2
+              - name: just_after_sunset
+                sun_state: below_horizon
+                now: 113700
+                next_setting: 200000
+                next_rising: 150000
+                expected: 100
+              - name: midway_through_night
+                sun_state: below_horizon
                 now: 131800
+                next_setting: 200000
+                next_rising: 150000
                 expected: 55
-              - name: before_sunrise
-                elevation: -2
+              - name: just_before_sunrise
+                sun_state: below_horizon
                 now: 149999
+                next_setting: 200000
+                next_rising: 150000
                 expected: 10
 
         - name: Write fixed-input brightness templates for evaluation
@@ -231,9 +246,9 @@
             dest: "{{ homeassistant_test_govee_brightness_tmp.path }}/{{ item.name }}.j2"
             content: >-
               {{ homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
-                 | replace("state_attr('sun.sun', 'elevation')", item.elevation | string)
-                 | replace("as_timestamp(state_attr('sun.sun', 'next_setting'))", '200000')
-                 | replace("as_timestamp(state_attr('sun.sun', 'next_rising'))", '150000')
+                 | replace("is_state('sun.sun', 'above_horizon')", (item.sun_state == 'above_horizon') | string | lower)
+                 | replace("as_timestamp(state_attr('sun.sun', 'next_setting'))", item.next_setting | string)
+                 | replace("as_timestamp(state_attr('sun.sun', 'next_rising'))", item.next_rising | string)
                  | replace('as_timestamp(now())', item.now | string) }}
             mode: "0600"
           loop: "{{ homeassistant_test_govee_brightness_cases }}"
@@ -249,19 +264,26 @@
                      'expected': item.expected}] }}
           loop: "{{ homeassistant_test_govee_brightness_cases }}"
 
-        - name: Check daytime, midnight, and pre-sunrise brightness results
+        - name: Check brightness above the horizon and throughout the night
           ansible.builtin.assert:
             quiet: true
             that:
               - >-
                 (homeassistant_test_govee_brightness_results
-                 | selectattr('name', 'equalto', 'day') | first).brightness_pct == 100
+                 | selectattr('name', 'equalto', 'above_horizon_before_sunset')
+                 | first).brightness_pct == 100
               - >-
                 (homeassistant_test_govee_brightness_results
-                 | selectattr('name', 'equalto', 'midnight') | first).brightness_pct == 55
+                 | selectattr('name', 'equalto', 'just_after_sunset')
+                 | first).brightness_pct == 100
               - >-
                 (homeassistant_test_govee_brightness_results
-                 | selectattr('name', 'equalto', 'before_sunrise') | first).brightness_pct == 10
+                 | selectattr('name', 'equalto', 'midway_through_night')
+                 | first).brightness_pct == 55
+              - >-
+                (homeassistant_test_govee_brightness_results
+                 | selectattr('name', 'equalto', 'just_before_sunrise')
+                 | first).brightness_pct == 10
       always:
         - name: Remove temporary brightness template cases
           ansible.builtin.file:

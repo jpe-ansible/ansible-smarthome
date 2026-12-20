@@ -139,14 +139,14 @@
                 brightness_pct: >-
                   {% raw %}{% set max_pct = {% endraw %}{{ homeassistant_govee_brightness_max_pct_json }}{% raw %} %}
                   {% set min_pct = {% endraw %}{{ homeassistant_govee_brightness_min_pct_json }}{% raw %} %}
-                  {% if state_attr('sun.sun', 'elevation') | float(0) > 0 %}
+                  {% if is_state('sun.sun', 'above_horizon') %}
                     {% set brightness = max_pct %}
                   {% else %}
                     {% set sunset = as_timestamp(state_attr('sun.sun', 'next_setting')) - 86400 %}
                     {% set sunrise = as_timestamp(state_attr('sun.sun', 'next_rising')) %}
                     {% set duration = sunrise - sunset %}
                     {% if duration > 0 %}
-                      {% set progress = (as_timestamp(now()) - sunset) / duration %}
+                      {% set progress = [[(as_timestamp(now()) - sunset) / duration, 0] | max, 1] | min %}
                       {% set brightness = max_pct + (min_pct - max_pct) * progress %}
                     {% else %}
                       {% set brightness = min_pct %}
