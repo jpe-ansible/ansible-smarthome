@@ -1,4 +1,10 @@
 ---
+ansible_become: false
+ansible_python_interpreter: "{{ ansible_playbook_python }}"
+homeassistant_govee_automations_enabled: true
+homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+homeassistant_api_token: ""
 homeassistant_test_govee_holidays:
   - name: christmas
     start: "12-01"

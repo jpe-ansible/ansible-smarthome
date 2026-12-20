@@ -1,0 +1,162 @@
+---
+- name: Verify Home Assistant Govee scene rotation
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../../../roles/homeassistant/defaults/main.yml
+    - govee_test_vars.yml
+    - govee_scene_rotation_fixture.yml
+
+  tasks:
+    - name: Load Govee automation data with a scene rotation
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
+        homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
+        homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+        homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
+        homeassistant_govee_sync_min_repeat_days: 1
+
+    - name: Save the Govee automation data with a scene rotation
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_automations_with_scene_rotation: "{{ homeassistant_govee_automations }}"
+
+    - name: Load only the selected Govee scene rotation automation
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
+        homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
+        homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+        homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
+        homeassistant_govee_sync_min_repeat_days: 1
+        homeassistant_govee_automation_ids:
+          - govee_scene_rotation
+
+    - name: Save the selected Govee automation data
+      ansible.builtin.set_fact:
+        homeassistant_test_selected_govee_automations: "{{ homeassistant_govee_automations }}"
+
+    - name: Check selected Govee automations skip stale leader cleanup
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_govee_leader_read is skipped
+          - homeassistant_govee_leader_delete is skipped
+
+    - name: Check Govee scene rotation contracts
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | list | length) == 1
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_sun_brightness') | list | length) == 1
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first).triggers | length == 2
+          - >-
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first).triggers
+             | map(attribute='at') | list) == ['03:07:00', '13:07:00']
+          - >-
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first).triggers
+             | map(attribute='id') | list) == ['0', '1']
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first).conditions[0].value_template
+             is search('2026-12-20')
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first).conditions[0].value_template
+             is search(homeassistant_test_govee_sync_max_plays | string)
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first).actions[0].repeat.for_each
+             is search('light.a')
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first).actions[0].repeat.for_each
+             is search('A1')
+          - >-
+            (homeassistant_test_govee_sync_scenes | to_json)
+            in (homeassistant_test_govee_automations_with_scene_rotation
+                | selectattr('id', 'equalto', 'govee_scene_rotation') | first).actions[0].repeat.for_each
+          - >-
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+             .actions[0].repeat.sequence[0].continue_on_error == true
+          - >-
+            homeassistant_test_govee_expected_scene_entities[0] in
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+              .actions[0].repeat.for_each)
+          - >-
+            homeassistant_test_govee_expected_scene_entities[1] in
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+              .actions[0].repeat.for_each)
+          - >-
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first).actions | last)
+            ==
+            ((homeassistant_test_govee_automations_with_scene_rotation
+              | selectattr('id', 'equalto', 'govee_sun_brightness') | first).actions[0])
+          - >-
+            (homeassistant_test_govee_automations_without_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | list | length) == 0
+          - homeassistant_test_selected_govee_automations | length == 1
+          - homeassistant_test_selected_govee_automations[0].id == 'govee_scene_rotation'
+
+    - name: Load Govee automation data with a CLI-like string max play count
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
+        homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
+        homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+        homeassistant_govee_sync_max_plays: "2"
+        homeassistant_govee_sync_min_repeat_days: 1
+
+    - name: Save the Govee scene rotation condition with a string max play count
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_scene_rotation_string_condition: >-
+          {{ (homeassistant_govee_automations
+               | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+               .conditions[0].value_template }}
+
+    - name: Check integer and CLI-like string max play counts render the same condition
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - >-
+            homeassistant_test_govee_scene_rotation_string_condition ==
+            (homeassistant_test_govee_automations_with_scene_rotation
+             | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+             .conditions[0].value_template
+
+    - name: Load stale leader cleanup with only the leader automation selected
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_automation_ids:
+          - govee_follow_leader
+
+    - name: Check selected leader automation leaves stale leader delete planned
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_govee_leader_delete is skipped
+          - >-
+            homeassistant_govee_leader_delete.false_condition ==
+            "homeassistant_api_token | default('', true) | length > 0"

@@ -1,0 +1,94 @@
+---
+- name: Read the existing Govee leader automation when leader tracking is disabled
+  ansible.builtin.uri:
+    url: "{{ homeassistant_govee_config_api }}/govee_follow_leader"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 404]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_leader_read
+  changed_when: false
+  no_log: true
+  when:
+    - >-
+      homeassistant_govee_automation_ids | default([], true) | length == 0
+      or 'govee_follow_leader' in homeassistant_govee_automation_ids
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_leader_entity | default('', true) | length == 0
+
+- name: Delete the stale Govee leader automation when leader tracking is disabled
+  ansible.builtin.uri:
+    url: "{{ homeassistant_govee_config_api }}/govee_follow_leader"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 204]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_leader_delete
+  changed_when: homeassistant_govee_leader_delete.status in [200, 204]
+  no_log: true
+  when:
+    - >-
+      homeassistant_govee_automation_ids | default([], true) | length == 0
+      or 'govee_follow_leader' in homeassistant_govee_automation_ids
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_leader_entity | default('', true) | length == 0
+    - homeassistant_govee_leader_read.status | default(404) == 200
+
+- name: Read the existing Govee scene rotation automation when rotation is disabled
+  ansible.builtin.uri:
+    url: "{{ homeassistant_govee_config_api }}/govee_scene_rotation"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 404]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_scene_rotation_read
+  changed_when: false
+  no_log: true
+  when:
+    - >-
+      homeassistant_govee_automation_ids | default([], true) | length == 0
+      or 'govee_scene_rotation' in homeassistant_govee_automation_ids
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_sync_times | default([], true) | length == 0
+      or homeassistant_govee_sync_scenes | default([], true) | length == 0
+      or homeassistant_govee_sync_start | default('', true) | length == 0
+
+- name: Delete the stale Govee scene rotation automation when rotation is disabled
+  ansible.builtin.uri:
+    url: "{{ homeassistant_govee_config_api }}/govee_scene_rotation"
+    method: DELETE
+    headers:
+      Authorization: "Bearer {{ homeassistant_api_token }}"
+    status_code: [200, 204]
+    return_content: true
+    follow_redirects: none
+    unredirected_headers: [Authorization]
+    use_proxy: false
+  register: homeassistant_govee_scene_rotation_delete
+  changed_when: homeassistant_govee_scene_rotation_delete.status in [200, 204]
+  no_log: true
+  when:
+    - >-
+      homeassistant_govee_automation_ids | default([], true) | length == 0
+      or 'govee_scene_rotation' in homeassistant_govee_automation_ids
+    - homeassistant_govee_automations_enabled | bool
+    - homeassistant_api_token | default('', true) | length > 0
+    - homeassistant_govee_sync_times | default([], true) | length == 0
+      or homeassistant_govee_sync_scenes | default([], true) | length == 0
+      or homeassistant_govee_sync_start | default('', true) | length == 0
+    - homeassistant_govee_scene_rotation_read.status | default(404) == 200

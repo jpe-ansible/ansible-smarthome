@@ -52,6 +52,11 @@ that automation. `homeassistant_govee_holidays` defines the `{name, start,
 end, effect}` date windows used at sunset, and `homeassistant_govee_off_time`
 sets when all Govee lights turn off. The defaults cover Christmas from
 December 1 through December 26 and turn the lights off at 23:30.
+`homeassistant_govee_brightness_max_pct` sets daytime brightness and
+`homeassistant_govee_brightness_min_pct` sets the overnight floor (10% by
+default). Brightness follows the sun and is reapplied after scene rotation to
+every Govee light that is already on; lights that are off stay off.
+`homeassistant_govee_excluded_scenes` lists near-solid-red scenes the rotation refuses.
 
 ## Govee automations on another Home Assistant
 
