@@ -53,6 +53,19 @@ end, effect}` date windows used at sunset, and `homeassistant_govee_off_time`
 sets when all Govee lights turn off. The defaults cover Christmas from
 December 1 through December 26 and turn the lights off at 23:30.
 
+## Govee automations on another Home Assistant
+
+Run `playbooks/govee-automations.yml` with `homeassistant_govee_api_url`
+supplied at run time:
+
+```sh
+nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections \
+  ansible-playbook -i inventory/hosts.yml -c local playbooks/govee-automations.yml \
+  -e "homeassistant_govee_api_url=${HOMEASSISTANT_GOVEE_API_URL}"
+```
+
+Set `homeassistant_govee_allow_http: true` only for a Home Assistant instance reachable only over plain HTTP on a trusted LAN.
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`

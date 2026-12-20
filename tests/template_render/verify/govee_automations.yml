@@ -4,22 +4,68 @@
   connection: local
   gather_facts: false
 
+  vars_files:
+    - ../../../roles/homeassistant/defaults/main.yml
+    - govee_test_vars.yml
+
   vars:
     ansible_become: false
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
     homeassistant_test_govee_leader: light.test_govee_leader
-    homeassistant_test_govee_holidays:
-      - name: christmas
-        start: "12-01"
-        end: "12-26"
-        effect: Christmas
-      - name: new_year
-        start: "12-28"
-        end: "01-03"
-        effect: New Year
-    homeassistant_test_govee_off_time: "22:45:00"
 
   tasks:
+    - name: Run the Govee URL validation with HTTP and no opt-in
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - localhost,
+          - -c
+          - local
+          - "{{ playbook_dir }}/../../../playbooks/govee-automations.yml"
+          - --tags
+          - govee_api_url_validation
+          - -e
+          - homeassistant_govee_api_url=http://homeassistant.test
+      register: homeassistant_test_govee_http_denied
+      changed_when: false
+      failed_when: false
+
+    - name: Check HTTP Govee API URL is refused without opt-in
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_http_denied.rc != 0
+          - >-
+            (homeassistant_test_govee_http_denied.stdout
+             ~ homeassistant_test_govee_http_denied.stderr)
+            is search('http:// requires homeassistant_govee_allow_http=true for a trusted LAN')
+
+    - name: Run the Govee URL validation with HTTP and opt-in
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - localhost,
+          - -c
+          - local
+          - "{{ playbook_dir }}/../../../playbooks/govee-automations.yml"
+          - --tags
+          - govee_api_url_validation
+          - -e
+          - homeassistant_govee_api_url=http://homeassistant.test
+          - -e
+          - homeassistant_govee_allow_http=true
+      register: homeassistant_test_govee_http_allowed
+      changed_when: false
+      failed_when: false
+
+    - name: Check HTTP Govee API URL is accepted with opt-in
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_http_allowed.rc == 0
+
     - name: Load Govee automation data with a leader configured
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
@@ -47,7 +93,6 @@
     - name: Save the Govee automation data without a leader
       ansible.builtin.set_fact:
         homeassistant_test_govee_automations_without_leader: "{{ homeassistant_govee_automations }}"
-
     - name: Find the Govee automations and their light targets
       ansible.builtin.set_fact:
         homeassistant_test_govee_follow: >-
@@ -122,3 +167,26 @@
           - >-
             (homeassistant_test_govee_automations_without_leader
              | selectattr('id', 'equalto', 'govee_follow_leader') | list | length) == 0
+
+    - name: Expect duplicate Govee sync times to fail
+      block:
+        - name: Load Govee automation data with a duplicate sync time
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_leader_entity: ""
+            homeassistant_govee_sync_times: ["03:07:00", "03:07:00"]
+            homeassistant_govee_sync_scenes: [{light.a: A1}, {light.a: A2}]
+            homeassistant_govee_sync_start: "2026-12-20"
+            homeassistant_govee_sync_max_plays: 1
+            homeassistant_api_token: ""
+        - name: Fail if the duplicate sync time was accepted
+          ansible.builtin.fail:
+            msg: The duplicate Govee sync time was accepted.
+      rescue:
+        - name: Check that the duplicate sync time was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - ansible_failed_result.msg is search('same scene set or sync time')

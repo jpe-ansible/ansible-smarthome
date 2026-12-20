@@ -10,7 +10,9 @@
 # The token value is never logged: every token-bearing task uses no_log, and
 # the resolved fact name stays static.
 - name: Resolve the Home Assistant API token path from the published arrangement
-  ansible.builtin.include_tasks: "{{ role_path }}/../../playbooks/tasks/read_openbao_leaves.yml"
+  ansible.builtin.include_tasks: >-
+    {{ homeassistant_repo_root if homeassistant_repo_root is defined
+    else role_path ~ '/../..' }}/playbooks/tasks/read_openbao_leaves.yml
   vars:
     openbao_arrangement_mount: "{{ homeassistant_arrangement_mount }}"
     openbao_arrangement_path: "{{ homeassistant_arrangement_path }}"
