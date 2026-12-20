@@ -176,3 +176,26 @@
           - >-
             (homeassistant_test_govee_automations_without_leader
              | selectattr('id', 'equalto', 'govee_follow_leader') | list | length) == 0
+
+    - name: Expect duplicate Govee sync times to fail
+      block:
+        - name: Load Govee automation data with a duplicate sync time
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_leader_entity: ""
+            homeassistant_govee_sync_times: ["03:07:00", "03:07:00"]
+            homeassistant_govee_sync_scenes: [{light.a: A1}, {light.a: A2}]
+            homeassistant_govee_sync_start: "2026-12-20"
+            homeassistant_govee_sync_max_plays: 1
+            homeassistant_api_token: ""
+        - name: Fail if the duplicate sync time was accepted
+          ansible.builtin.fail:
+            msg: The duplicate Govee sync time was accepted.
+      rescue:
+        - name: Check that the duplicate sync time was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - ansible_failed_result.msg is search('same scene set or sync time')

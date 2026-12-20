@@ -21,13 +21,16 @@
     - (homeassistant_govee_sync_scenes | default([], true) | length) > 0
     - (homeassistant_govee_sync_start | default('', true) | length) > 0
 
-- name: Ensure every Govee scene set is listed once
+- name: Ensure every Govee scene set and sync time is listed once
   ansible.builtin.assert:
     that:
       - >-
         (homeassistant_govee_sync_scenes | unique | length)
         == (homeassistant_govee_sync_scenes | length)
-    fail_msg: The Govee scene rotation lists the same scene set more than once.
+      - >-
+        (homeassistant_govee_sync_times | unique | length)
+        == (homeassistant_govee_sync_times | length)
+    fail_msg: The Govee scene rotation lists the same scene set or sync time more than once.
     quiet: true
   when:
     - (homeassistant_govee_sync_times | default([], true) | length) > 0

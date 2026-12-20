@@ -128,7 +128,7 @@
             that:
               - >-
                 ansible_failed_result.msg ==
-                'The Govee scene rotation lists the same scene set more than once.'
+                'The Govee scene rotation lists the same scene set or sync time more than once.'
 
     - name: Load Govee automation data with scene rotation times disabled
       ansible.builtin.include_tasks:
