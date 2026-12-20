@@ -54,6 +54,11 @@ homeassistant_govee_sync_times: []
 # Rotation: list of mappings, each light entity id -> scene name,
 # one mapping per run; lights in one mapping get matching scenes.
 homeassistant_govee_sync_scenes: []
+# Scenes that render as nearly solid red; the rotation refuses them.
+homeassistant_govee_excluded_scenes:
+  - "Festival · Candy Cane"
+  - "Festival · Santa Claus"
+  - "Festival · Christmas Stocking"
 # ISO date YYYY-MM-DD of first run; empty disables.
 homeassistant_govee_sync_start: ""
 # Times rotation may play each mapping; then it stops changing scenes.

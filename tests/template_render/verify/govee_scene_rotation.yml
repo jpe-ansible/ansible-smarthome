@@ -124,6 +124,33 @@
                 ansible_failed_result.msg ==
                 'The Govee scene rotation lists the same scene set or sync time more than once.'
 
+    - name: Expect a Govee scene rotation with an excluded scene to fail
+      block:
+        - name: Load Govee automation data with an excluded scene
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_leader_entity: ""
+            homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+            homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+            homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
+            homeassistant_govee_sync_scenes: >-
+              {{ homeassistant_test_govee_sync_scenes + [{'light.curtain': 'Festival · Candy Cane'}] }}
+            homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+            homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
+            homeassistant_govee_sync_min_repeat_days: 1
+            homeassistant_api_token: ""
+        - name: Fail if the excluded Govee scene was accepted
+          ansible.builtin.fail:
+            msg: The excluded Govee scene was accepted.
+      rescue:
+        - name: Check that the excluded Govee scene was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - ansible_failed_result.msg == 'A Govee scene set uses an excluded scene.'
+
     - name: Load Govee automation data with scene rotation times disabled
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"

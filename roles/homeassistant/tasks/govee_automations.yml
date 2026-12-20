@@ -51,6 +51,20 @@
     - (homeassistant_govee_sync_scenes | default([], true) | length) > 0
     - (homeassistant_govee_sync_start | default('', true) | length) > 0
 
+- name: Ensure Govee scene sets do not use excluded scenes
+  ansible.builtin.assert:
+    that:
+      - >-
+        (homeassistant_govee_sync_scenes
+         | map('dict2items') | flatten | map(attribute='value')
+         | intersect(homeassistant_govee_excluded_scenes) | length) == 0
+    fail_msg: A Govee scene set uses an excluded scene.
+    quiet: true
+  when:
+    - (homeassistant_govee_sync_times | default([], true) | length) > 0
+    - (homeassistant_govee_sync_scenes | default([], true) | length) > 0
+    - (homeassistant_govee_sync_start | default('', true) | length) > 0
+
 - name: Ensure Govee scene sets do not repeat too soon
   ansible.builtin.assert:
     that:
