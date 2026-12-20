@@ -183,6 +183,35 @@
                 homeassistant_govee_sync_min_repeat_days; add scene sets or
                 remove sync times.'
 
+    - name: Expect a Govee scene rotation with a duplicate scene set to fail
+      block:
+        - name: Load Govee automation data with a duplicate scene set
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_leader_entity: ""
+            homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+            homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+            homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
+            homeassistant_govee_sync_scenes: >-
+              {{ homeassistant_test_govee_sync_scenes + homeassistant_test_govee_sync_scenes[:1] }}
+            homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+            homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
+            homeassistant_govee_sync_min_repeat_days: 1
+            homeassistant_api_token: ""
+        - name: Fail if the duplicate scene set was accepted
+          ansible.builtin.fail:
+            msg: The duplicate Govee scene set was accepted.
+      rescue:
+        - name: Check that the duplicate scene set was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - >-
+                ansible_failed_result.msg ==
+                'The Govee scene rotation lists the same scene set more than once.'
+
     - name: Load Govee automation data with scene rotation times disabled
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
