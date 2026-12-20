@@ -9,8 +9,6 @@
     - govee_test_vars.yml
 
   vars:
-    ansible_become: false
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
     homeassistant_test_govee_leader: light.test_govee_leader
 
   tasks:
@@ -70,11 +68,7 @@
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
       vars:
-        homeassistant_govee_automations_enabled: true
         homeassistant_govee_leader_entity: "{{ homeassistant_test_govee_leader }}"
-        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
-        homeassistant_api_token: ""
 
     - name: Save the Govee automation data with a leader configured
       ansible.builtin.set_fact:
@@ -84,11 +78,7 @@
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
       vars:
-        homeassistant_govee_automations_enabled: true
         homeassistant_govee_leader_entity: ""
-        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
-        homeassistant_api_token: ""
 
     - name: Save the Govee automation data without a leader
       ansible.builtin.set_fact:
@@ -178,13 +168,11 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_leader_entity: ""
             homeassistant_govee_sync_times: ["03:07:00", "03:07:00"]
             homeassistant_govee_sync_scenes: [{light.a: A1}, {light.a: A2}]
             homeassistant_govee_sync_start: "2026-12-20"
             homeassistant_govee_sync_max_plays: 1
-            homeassistant_api_token: ""
         - name: Fail if the duplicate sync time was accepted
           ansible.builtin.fail:
             msg: The duplicate Govee sync time was accepted.

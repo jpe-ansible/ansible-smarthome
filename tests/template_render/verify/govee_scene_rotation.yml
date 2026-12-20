@@ -7,25 +7,7 @@
   vars_files:
     - ../../../roles/homeassistant/defaults/main.yml
     - govee_test_vars.yml
-
-  vars:
-    ansible_become: false
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
-    homeassistant_test_govee_sync_times:
-      - "13:07:00"
-      - "03:07:00"
-    homeassistant_test_govee_sync_scenes:
-      - light.a: A1
-        light.b: B1
-      - light.a: A2
-        light.b: B2
-      - light.a: A3
-        light.b: B3
-    homeassistant_test_govee_sync_start: "2026-12-20"
-    homeassistant_test_govee_sync_max_plays: 2
-    homeassistant_test_govee_expected_scene_entities:
-      - light.a
-      - light.b
+    - govee_scene_rotation_fixture.yml
 
   tasks:
     - name: Load the Home Assistant Govee tasks as data
@@ -53,15 +35,11 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_leader_entity: ""
-            homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-            homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
             homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
             homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
             homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
             homeassistant_govee_sync_max_plays: 2
-            homeassistant_api_token: ""
         - name: Fail if the too-frequent scene rotation was accepted
           ansible.builtin.fail:
             msg: The too-frequent Govee scene rotation was accepted.
@@ -82,17 +60,13 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_leader_entity: ""
-            homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-            homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
             homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
             homeassistant_govee_sync_scenes: >-
               {{ homeassistant_test_govee_sync_scenes + homeassistant_test_govee_sync_scenes[:1] }}
             homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
             homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
             homeassistant_govee_sync_min_repeat_days: 1
-            homeassistant_api_token: ""
         - name: Fail if the duplicate scene set was accepted
           ansible.builtin.fail:
             msg: The duplicate Govee scene set was accepted.
@@ -111,17 +85,13 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_leader_entity: ""
-            homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-            homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
             homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
             homeassistant_govee_sync_scenes: >-
               {{ homeassistant_test_govee_sync_scenes + [{'light.curtain': 'Festival · Candy Cane'}] }}
             homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
             homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
             homeassistant_govee_sync_min_repeat_days: 1
-            homeassistant_api_token: ""
         - name: Fail if the excluded Govee scene was accepted
           ansible.builtin.fail:
             msg: The excluded Govee scene was accepted.
@@ -136,15 +106,11 @@
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
       vars:
-        homeassistant_govee_automations_enabled: true
         homeassistant_govee_leader_entity: ""
-        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
         homeassistant_govee_sync_times: []
         homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
         homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
         homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
-        homeassistant_api_token: ""
 
     - name: Save the Govee automation data with scene rotation times disabled
       ansible.builtin.set_fact:
@@ -173,17 +139,13 @@
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
       vars:
-        homeassistant_govee_automations_enabled: true
         homeassistant_govee_leader_entity: ""
-        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
         homeassistant_govee_sync_times: []
         homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
         homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
         homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
         homeassistant_govee_automation_ids:
           - govee_off
-        homeassistant_api_token: ""
 
     - name: Check selected ids skip disabled scene rotation cleanup
       ansible.builtin.assert:

@@ -8,19 +8,10 @@
     - ../../../roles/homeassistant/defaults/main.yml
     - govee_test_vars.yml
 
-  vars:
-    ansible_become: false
-    ansible_python_interpreter: "{{ ansible_playbook_python }}"
-
   tasks:
     - name: Load Govee automation data for sun brightness
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
-      vars:
-        homeassistant_govee_automations_enabled: true
-        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
-        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
-        homeassistant_api_token: ""
 
     - name: Find the Govee sun brightness automation
       ansible.builtin.set_fact:
@@ -162,9 +153,7 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_brightness_max_pct: "100"
-            homeassistant_api_token: ""
         - name: Fail if the string Govee brightness maximum was accepted
           ansible.builtin.fail:
             msg: The string Govee brightness maximum was accepted.
@@ -181,9 +170,7 @@
           ansible.builtin.include_tasks:
             file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
           vars:
-            homeassistant_govee_automations_enabled: true
             homeassistant_govee_brightness_min_pct: 0
-            homeassistant_api_token: ""
         - name: Fail if the out-of-range Govee brightness minimum was accepted
           ansible.builtin.fail:
             msg: The out-of-range Govee brightness minimum was accepted.
