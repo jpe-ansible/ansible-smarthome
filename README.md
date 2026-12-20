@@ -55,14 +55,13 @@ December 1 through December 26 and turn the lights off at 23:30.
 
 ## Govee automations on another Home Assistant
 
-Run `playbooks/govee-automations.yml` with `homeassistant_govee_api_url` and
-the `homeassistant_api_token_leaf` supplied at run time:
+Run `playbooks/govee-automations.yml` with `homeassistant_govee_api_url`
+supplied at run time:
 
 ```sh
 nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections \
   ansible-playbook -i localhost, -c local playbooks/govee-automations.yml \
-  -e "homeassistant_govee_api_url=${HOMEASSISTANT_GOVEE_API_URL}" \
-  -e "homeassistant_api_token_leaf=${HOMEASSISTANT_API_TOKEN_LEAF}"
+  -e "homeassistant_govee_api_url=${HOMEASSISTANT_GOVEE_API_URL}"
 ```
 
 ## Runtime environment variable names

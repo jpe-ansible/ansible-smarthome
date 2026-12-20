@@ -283,6 +283,7 @@
   changed_when: false
   no_log: true
   when:
+    - homeassistant_govee_automation_ids | default([], true) | length == 0
     - homeassistant_govee_automations_enabled | bool
     - homeassistant_api_token | default('', true) | length > 0
     - homeassistant_govee_leader_entity | default('', true) | length == 0
@@ -302,6 +303,7 @@
   changed_when: homeassistant_govee_leader_delete.status in [200, 204]
   no_log: true
   when:
+    - homeassistant_govee_automation_ids | default([], true) | length == 0
     - homeassistant_govee_automations_enabled | bool
     - homeassistant_api_token | default('', true) | length > 0
     - homeassistant_govee_leader_entity | default('', true) | length == 0

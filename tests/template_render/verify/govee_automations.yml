@@ -134,7 +134,7 @@
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
       vars:
         homeassistant_govee_automations_enabled: true
-        homeassistant_govee_leader_entity: "{{ homeassistant_test_govee_leader }}"
+        homeassistant_govee_leader_entity: ""
         homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
         homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
         homeassistant_govee_sync_times: "{{ homeassistant_test_govee_sync_times }}"
@@ -149,6 +149,19 @@
     - name: Save the selected Govee automation data
       ansible.builtin.set_fact:
         homeassistant_test_selected_govee_automations: "{{ homeassistant_govee_automations }}"
+
+    - name: Check selected Govee automations skip stale leader cleanup
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_govee_leader_read is skipped
+          - homeassistant_govee_leader_delete is skipped
+          - >-
+            homeassistant_govee_leader_read.false_condition ==
+            'homeassistant_govee_automation_ids | default([], true) | length == 0'
+          - >-
+            homeassistant_govee_leader_delete.false_condition ==
+            'homeassistant_govee_automation_ids | default([], true) | length == 0'
 
     - name: Find the Govee automations and their light targets
       ansible.builtin.set_fact:
