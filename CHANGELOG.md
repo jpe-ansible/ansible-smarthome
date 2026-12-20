@@ -1,0 +1,22 @@
+# Changelog
+
+## [0.2.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.1.0...v0.2.0) (2026-12-20)
+
+
+### Features
+
+* **bambuddy:** deploy Bambuddy with its login on and the printer added ([#10](https://github.com/jpe-ansible/ansible-smarthome/issues/10)) ([2f90a6c](https://github.com/jpe-ansible/ansible-smarthome/commit/2f90a6c09e0111198d0c4ca97f8eb4fdaa42ab38))
+* **ci:** enable tagged smarthome playbook releases ([#13](https://github.com/jpe-ansible/ansible-smarthome/issues/13)) ([06a4d62](https://github.com/jpe-ansible/ansible-smarthome/commit/06a4d62a172ab3085ade20df8590cef9ef3e549f))
+* **govee:** rotate Govee lights through matched scene sets ([#11](https://github.com/jpe-ansible/ansible-smarthome/issues/11)) ([59219ee](https://github.com/jpe-ansible/ansible-smarthome/commit/59219ee4e55a038fe58685bc369b121f847bc476))
+* **homeassistant:** converge Home Assistant from this repository ([#1](https://github.com/jpe-ansible/ansible-smarthome/issues/1)) ([6bf1b6a](https://github.com/jpe-ansible/ansible-smarthome/commit/6bf1b6a9948ad7c914d839b686457e4dc30df346))
+* **homeassistant:** dim Govee lights after sunset and refuse red-only scenes ([#12](https://github.com/jpe-ansible/ansible-smarthome/issues/12)) ([b1ace56](https://github.com/jpe-ansible/ansible-smarthome/commit/b1ace56b27ebacb397550229d66a511f1ae9d485))
+* **homeassistant:** push Govee lighting automations through the automation config API ([#9](https://github.com/jpe-ansible/ansible-smarthome/issues/9)) ([393c62d](https://github.com/jpe-ansible/ansible-smarthome/commit/393c62d324cd8145f76a75749fd590fcb2be93b3))
+* **homeassistant:** read the API token from its grammar leaf through the shared resolver ([#3](https://github.com/jpe-ansible/ansible-smarthome/issues/3)) ([c7b7071](https://github.com/jpe-ansible/ansible-smarthome/commit/c7b7071cebd23bfa1dd06f20fb397faa90efd706))
+* **homeassistant:** restore one backup through Home Assistant's own restore ([#2](https://github.com/jpe-ansible/ansible-smarthome/issues/2)) ([08127e4](https://github.com/jpe-ansible/ansible-smarthome/commit/08127e4036ec1495d2f1b50a1d1602d0a62af629))
+
+
+### Bug Fixes
+
+* **homeassistant:** restore before applying the http settings, and accept an opted-in private http source ([#7](https://github.com/jpe-ansible/ansible-smarthome/issues/7)) ([221fd03](https://github.com/jpe-ansible/ansible-smarthome/commit/221fd0356619609ba73bfc25e3a96fb581a0300b))
+* **homeassistant:** write out the post-restore deploy vars instead of merging an anchor ([#8](https://github.com/jpe-ansible/ansible-smarthome/issues/8)) ([f1be21c](https://github.com/jpe-ansible/ansible-smarthome/commit/f1be21c4f17874555b8a53337709a5c4ff434955))
+* **inventory:** run localhost tasks under the Python that runs Ansible ([#5](https://github.com/jpe-ansible/ansible-smarthome/issues/5)) ([8fd9f88](https://github.com/jpe-ansible/ansible-smarthome/commit/8fd9f88f75297af9892689aed2c64bde15d918f7))
