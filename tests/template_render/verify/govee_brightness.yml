@@ -1,0 +1,195 @@
+---
+- name: Verify Home Assistant Govee sun brightness
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  vars_files:
+    - ../../../roles/homeassistant/defaults/main.yml
+    - govee_test_vars.yml
+
+  vars:
+    ansible_become: false
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+
+  tasks:
+    - name: Load Govee automation data for sun brightness
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_automations_enabled: true
+        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+        homeassistant_api_token: ""
+
+    - name: Find the Govee sun brightness automation
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_sun_brightness: >-
+          {{ homeassistant_govee_automations
+             | selectattr('id', 'equalto', 'govee_sun_brightness') | first }}
+
+    - name: Check the Govee sun brightness automation contract
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_sun_brightness.mode == 'single'
+          - homeassistant_test_govee_sun_brightness.triggers | length == 6
+          - >-
+            (homeassistant_test_govee_sun_brightness.triggers[:4]
+             | map(attribute='trigger') | list) == ['time_pattern', 'time_pattern', 'time_pattern', 'time_pattern']
+          - >-
+            (homeassistant_test_govee_sun_brightness.triggers[:4]
+             | map(attribute='minutes') | list) == ['7', '22', '37', '52']
+          - >-
+            (homeassistant_test_govee_sun_brightness.triggers[4:]
+             | map(attribute='trigger') | list) == ['sun', 'sun']
+          - >-
+            (homeassistant_test_govee_sun_brightness.triggers[4:]
+             | map(attribute='event') | list) == ['sunset', 'sunrise']
+          - >-
+            (homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.keys()
+             | list) == ['brightness_pct']
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].target.entity_id
+            is search("selectattr\('state', 'equalto', 'on'\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].target.entity_id
+            is search("integration_entities\('govee_light_local'\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].conditions[0].value_template
+            is search("selectattr\('state', 'equalto', 'on'\)")
+          - homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence | length == 1
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
+            is search("is_state\\('sun.sun', 'above_horizon'\\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
+            is search("next_setting")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
+            is search("next_rising")
+          - homeassistant_govee_brightness_max_pct == 100
+          - homeassistant_govee_brightness_min_pct == 10
+    - name: Render the Govee brightness template with fixed sun inputs
+      block:
+        - name: Create a temporary directory for the brightness template cases
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: govee-brightness-template-
+          register: homeassistant_test_govee_brightness_tmp
+
+        - name: Set the fixed sun inputs for brightness template cases
+          ansible.builtin.set_fact:
+            homeassistant_test_govee_brightness_cases:
+              - name: above_horizon_before_sunset
+                sun_state: above_horizon
+                now: 113500
+                next_setting: 113600
+                next_rising: 150000
+                expected: 100
+              - name: just_after_sunset
+                sun_state: below_horizon
+                now: 113700
+                next_setting: 200000
+                next_rising: 150000
+                expected: 100
+              - name: midway_through_night
+                sun_state: below_horizon
+                now: 131800
+                next_setting: 200000
+                next_rising: 150000
+                expected: 55
+              - name: just_before_sunrise
+                sun_state: below_horizon
+                now: 149999
+                next_setting: 200000
+                next_rising: 150000
+                expected: 10
+
+        - name: Write fixed-input brightness templates for evaluation
+          ansible.builtin.copy:
+            dest: "{{ homeassistant_test_govee_brightness_tmp.path }}/{{ item.name }}.j2"
+            content: >-
+              {{ homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
+                 | replace("is_state('sun.sun', 'above_horizon')", (item.sun_state == 'above_horizon') | string | lower)
+                 | replace("as_timestamp(state_attr('sun.sun', 'next_setting'))", item.next_setting | string)
+                 | replace("as_timestamp(state_attr('sun.sun', 'next_rising'))", item.next_rising | string)
+                 | replace('as_timestamp(now())', item.now | string) }}
+            mode: "0600"
+          loop: "{{ homeassistant_test_govee_brightness_cases }}"
+
+        - name: Evaluate the brightness template against each fixed sun input
+          ansible.builtin.set_fact:
+            homeassistant_test_govee_brightness_results: >-
+              {{ (homeassistant_test_govee_brightness_results | default([]))
+                 + [{'name': item.name,
+                     'brightness_pct':
+                       (lookup('template', homeassistant_test_govee_brightness_tmp.path ~ '/' ~ item.name ~ '.j2')
+                        | trim | int),
+                     'expected': item.expected}] }}
+          loop: "{{ homeassistant_test_govee_brightness_cases }}"
+
+        - name: Check brightness above the horizon and throughout the night
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - >-
+                (homeassistant_test_govee_brightness_results
+                 | selectattr('name', 'equalto', 'above_horizon_before_sunset')
+                 | first).brightness_pct == 100
+              - >-
+                (homeassistant_test_govee_brightness_results
+                 | selectattr('name', 'equalto', 'just_after_sunset')
+                 | first).brightness_pct == 100
+              - >-
+                (homeassistant_test_govee_brightness_results
+                 | selectattr('name', 'equalto', 'midway_through_night')
+                 | first).brightness_pct == 55
+              - >-
+                (homeassistant_test_govee_brightness_results
+                 | selectattr('name', 'equalto', 'just_before_sunrise')
+                 | first).brightness_pct == 10
+      always:
+        - name: Remove temporary brightness template cases
+          ansible.builtin.file:
+            path: "{{ homeassistant_test_govee_brightness_tmp.path }}"
+            state: absent
+          when: homeassistant_test_govee_brightness_tmp.path is defined
+
+    - name: Expect string Govee brightness percentages to fail validation
+      block:
+        - name: Load Govee automation data with a string brightness maximum
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_brightness_max_pct: "100"
+            homeassistant_api_token: ""
+        - name: Fail if the string Govee brightness maximum was accepted
+          ansible.builtin.fail:
+            msg: The string Govee brightness maximum was accepted.
+      rescue:
+        - name: Check the string Govee brightness maximum was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - ansible_failed_result.msg is search('Govee brightness percentages must be integers')
+
+    - name: Expect out-of-range Govee brightness percentages to fail validation
+      block:
+        - name: Load Govee automation data with an out-of-range brightness minimum
+          ansible.builtin.include_tasks:
+            file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+          vars:
+            homeassistant_govee_automations_enabled: true
+            homeassistant_govee_brightness_min_pct: 0
+            homeassistant_api_token: ""
+        - name: Fail if the out-of-range Govee brightness minimum was accepted
+          ansible.builtin.fail:
+            msg: The out-of-range Govee brightness minimum was accepted.
+      rescue:
+        - name: Check the out-of-range Govee brightness minimum was rejected
+          ansible.builtin.assert:
+            quiet: true
+            that:
+              - ansible_failed_result.msg is search('Govee brightness percentages must be integers')
