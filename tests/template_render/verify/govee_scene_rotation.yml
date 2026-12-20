@@ -6,20 +6,11 @@
 
   vars_files:
     - ../../../roles/homeassistant/defaults/main.yml
+    - govee_test_vars.yml
 
   vars:
     ansible_become: false
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
-    homeassistant_test_govee_holidays:
-      - name: christmas
-        start: "12-01"
-        end: "12-26"
-        effect: Christmas
-      - name: new_year
-        start: "12-28"
-        end: "01-03"
-        effect: New Year
-    homeassistant_test_govee_off_time: "22:45:00"
     homeassistant_test_govee_sync_times:
       - "13:07:00"
       - "03:07:00"

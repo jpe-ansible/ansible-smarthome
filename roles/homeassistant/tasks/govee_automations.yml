@@ -83,7 +83,7 @@
     homeassistant_govee_sync_times_count_json: >-
       {{ homeassistant_govee_sync_times | default([], true) | length | to_json }}
     homeassistant_govee_sync_max_plays_json: >-
-      {{ homeassistant_govee_sync_max_plays | default(2, true) | int | to_json }}
+      {{ homeassistant_govee_sync_max_plays | default(2) | int | to_json }}
     homeassistant_govee_follow_leader:
       id: govee_follow_leader
       alias: Follow the Govee leader
