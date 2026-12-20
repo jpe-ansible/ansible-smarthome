@@ -4,3 +4,6 @@
 
 - name: Verify Home Assistant Govee automation data
   ansible.builtin.import_playbook: verify/govee_automations.yml
+
+- name: Verify Home Assistant Govee scene rotation
+  ansible.builtin.import_playbook: verify/govee_scene_rotation.yml
