@@ -44,6 +44,19 @@ homeassistant_govee_holidays:
     effect: "Christmas"
 # Local time when the holiday lights are turned off.
 homeassistant_govee_off_time: "23:30:00"
+# Local times, HH:MM:SS, for scene rotation; empty disables.
+homeassistant_govee_sync_times: []
+# Rotation: list of mappings, each light entity id -> scene name,
+# one mapping per run; lights in one mapping get matching scenes.
+homeassistant_govee_sync_scenes: []
+# ISO date YYYY-MM-DD of first run; empty disables.
+homeassistant_govee_sync_start: ""
+# Times rotation may play each mapping; then it stops changing scenes.
+homeassistant_govee_sync_max_plays: 2
+# A scene set never repeats sooner than this many days.
+homeassistant_govee_sync_min_repeat_days: 3
+# Automation ids to push; empty pushes all built ones.
+homeassistant_govee_automation_ids: []
 
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"

@@ -1,4 +1,44 @@
 ---
+- name: Reset the Govee scene rotation trigger list
+  ansible.builtin.set_fact:
+    homeassistant_govee_scene_rotation_triggers: []
+
+- name: Build sorted Govee scene rotation triggers
+  ansible.builtin.set_fact:
+    homeassistant_govee_scene_rotation_triggers: >-
+      {{ homeassistant_govee_scene_rotation_triggers + [
+        {
+          'trigger': 'time',
+          'at': item,
+          'id': homeassistant_govee_sync_trigger_index | string
+        }
+      ] }}
+  loop: "{{ homeassistant_govee_sync_times | default([], true) | sort }}"
+  loop_control:
+    index_var: homeassistant_govee_sync_trigger_index
+  when:
+    - (homeassistant_govee_sync_times | default([], true) | length) > 0
+    - (homeassistant_govee_sync_scenes | default([], true) | length) > 0
+    - (homeassistant_govee_sync_start | default('', true) | length) > 0
+
+- name: Ensure Govee scene sets do not repeat too soon
+  ansible.builtin.assert:
+    that:
+      - >-
+        (homeassistant_govee_sync_scenes | length)
+        / (homeassistant_govee_sync_times | length)
+        >= homeassistant_govee_sync_min_repeat_days
+    fail_msg: >-
+      The Govee scene rotation repeats a scene set sooner than
+      homeassistant_govee_sync_min_repeat_days; add scene sets or
+      remove sync times.
+    quiet: true
+  when:
+    - (homeassistant_govee_sync_times | default([], true) | length) > 0
+    - (homeassistant_govee_sync_scenes | default([], true) | length) > 0
+    - (homeassistant_govee_sync_start | default('', true) | length) > 0
+    - homeassistant_govee_sync_max_plays | int > 1
+
 - name: Build the desired Govee automation configurations
   ansible.builtin.set_fact:
     homeassistant_govee_automations: >-
@@ -9,8 +49,25 @@
           else []
         )
         + homeassistant_govee_scheduled_automations
+        + (
+          [homeassistant_govee_scene_rotation]
+          if (
+            (homeassistant_govee_sync_times | default([], true) | length) > 0
+            and (homeassistant_govee_sync_scenes | default([], true) | length) > 0
+            and (homeassistant_govee_sync_start | default('', true) | length) > 0
+          )
+          else []
+        )
       }}
   vars:
+    homeassistant_govee_sync_start_json: >-
+      {{ homeassistant_govee_sync_start | default('', true) | to_json }}
+    homeassistant_govee_sync_scenes_json: >-
+      {{ homeassistant_govee_sync_scenes | default([], true) | to_json }}
+    homeassistant_govee_sync_times_count_json: >-
+      {{ homeassistant_govee_sync_times | default([], true) | length | to_json }}
+    homeassistant_govee_sync_max_plays_json: >-
+      {{ homeassistant_govee_sync_max_plays | default(2, true) | to_json }}
     homeassistant_govee_follow_leader:
       id: govee_follow_leader
       alias: Follow the Govee leader
@@ -110,6 +167,66 @@
             target:
               entity_id: !unsafe "{{ integration_entities('govee_light_local') }}"
             data: {}
+    homeassistant_govee_scene_rotation:
+      id: govee_scene_rotation
+      alias: Rotate the Govee lights through Christmas scenes
+      description: >-
+        Twice a day, put the Govee lights on the next scene set;
+        each set plays at most the configured number of times, spaced
+        one full rotation apart.
+      mode: single
+      triggers: "{{ homeassistant_govee_scene_rotation_triggers }}"
+      conditions:
+        - condition: template
+          value_template: >-
+            {% raw %}{% set start = {% endraw %}{{
+            homeassistant_govee_sync_start_json }}{% raw %} %}
+            {% set scenes = {% endraw %}{{
+            homeassistant_govee_sync_scenes_json }}{% raw %} %}
+            {% set sync_times_count = {% endraw %}{{
+            homeassistant_govee_sync_times_count_json }}{% raw %} %}
+            {% set max_plays = {% endraw %}{{
+            homeassistant_govee_sync_max_plays_json }}{% raw %} %}
+            {% set days = (now().date() - as_datetime(start).date()).days %}
+            {% set slot = trigger.id | int %}
+            {% set run = days * sync_times_count + slot %}
+            {{ 0 <= run < max_plays * (scenes | length) }}
+            {% endraw %}
+      actions:
+        - repeat:
+            for_each: >-
+              {% raw %}{% set start = {% endraw %}{{
+              homeassistant_govee_sync_start_json }}{% raw %} %}
+              {% set scenes = {% endraw %}{{
+              homeassistant_govee_sync_scenes_json }}{% raw %} %}
+              {% set sync_times_count = {% endraw %}{{
+              homeassistant_govee_sync_times_count_json }}{% raw %} %}
+              {% set days = (now().date() - as_datetime(start).date()).days %}
+              {% set slot = trigger.id | int %}
+              {% set run = days * sync_times_count + slot %}
+              {% set scene = scenes[run % (scenes | length)] %}
+              {% set entries = namespace(items=[]) %}
+              {% for key, value in scene.items() %}
+                {% set entries.items = entries.items + [{'key': key, 'value': value}] %}
+              {% endfor %}
+              {{ entries.items }}
+              {% endraw %}
+            sequence:
+              - action: light.turn_on
+                continue_on_error: true
+                target:
+                  entity_id: !unsafe "{{ repeat.item.key }}"
+                data:
+                  effect: !unsafe "{{ repeat.item.value }}"
+
+- name: Select requested Govee automation configurations
+  ansible.builtin.set_fact:
+    homeassistant_govee_automations: >-
+      {{ homeassistant_govee_automations
+         | selectattr('id', 'in', homeassistant_govee_automation_ids)
+         | list }}
+  when:
+    - homeassistant_govee_automation_ids | default([], true) | length > 0
 
 - name: Read the current Govee automation configurations
   ansible.builtin.uri:

@@ -1,0 +1,36 @@
+---
+- name: Push Govee automations to another Home Assistant
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Assert the Home Assistant API URL is configured
+      ansible.builtin.assert:
+        that:
+          - homeassistant_govee_api_url is defined
+          - homeassistant_govee_api_url | default('', true) | length > 0
+          - homeassistant_govee_api_url | default('', true) is match('^https?://')
+        fail_msg: "Set homeassistant_govee_api_url to the Home Assistant base URL."
+        quiet: true
+
+    - name: Resolve the Home Assistant API token
+      ansible.builtin.include_role:
+        name: homeassistant
+        tasks_from: api_token.yml
+
+    - name: Assert the Home Assistant API token resolved
+      ansible.builtin.assert:
+        that:
+          - homeassistant_api_token | default('', true) | length > 0
+        fail_msg: "The Home Assistant API token did not resolve."
+        quiet: true
+      no_log: true
+
+    - name: Push Govee automations
+      ansible.builtin.include_role:
+        name: homeassistant
+        tasks_from: govee_automations.yml
+      vars:
+        homeassistant_govee_automations_enabled: true
+        homeassistant_govee_config_api: "{{ homeassistant_govee_api_url }}/api/config/automation/config"
