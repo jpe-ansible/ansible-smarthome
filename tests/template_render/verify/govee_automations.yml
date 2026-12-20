@@ -35,6 +35,26 @@
     homeassistant_test_govee_sync_max_plays: 2
 
   tasks:
+    - name: Load the Home Assistant Govee tasks as data
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_api_tasks: >-
+          {{ lookup('file', playbook_dir ~ '/../../../roles/homeassistant/tasks/govee_automations.yml')
+             | regex_replace('!unsafe[ ]*', '')
+             | from_yaml }}
+
+    - name: Find the Govee scene rotation cleanup requests
+      ansible.builtin.set_fact:
+        homeassistant_test_govee_scene_rotation_read_task: >-
+          {{ homeassistant_test_govee_api_tasks
+             | selectattr('name', 'equalto',
+               'Read the existing Govee scene rotation automation when rotation is disabled')
+             | first }}
+        homeassistant_test_govee_scene_rotation_delete_task: >-
+          {{ homeassistant_test_govee_api_tasks
+             | selectattr('name', 'equalto',
+               'Delete the stale Govee scene rotation automation when rotation is disabled')
+             | first }}
+
     - name: Run the Govee URL validation with HTTP and no opt-in
       ansible.builtin.command:
         argv:
@@ -180,6 +200,57 @@
     - name: Save the Govee automation data with scene rotation times disabled
       ansible.builtin.set_fact:
         homeassistant_test_govee_automations_without_scene_rotation: "{{ homeassistant_govee_automations }}"
+
+    - name: Check disabled scene rotation cleanup remains planned without an id filter
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_govee_scene_rotation_read is skipped
+          - homeassistant_govee_scene_rotation_delete is skipped
+          - >-
+            homeassistant_test_govee_scene_rotation_read_task['ansible.builtin.uri'].url ==
+            ('{' ~ '{ homeassistant_govee_config_api }' ~ '}/govee_scene_rotation')
+          - >-
+            homeassistant_test_govee_scene_rotation_delete_task['ansible.builtin.uri'].url ==
+            ('{' ~ '{ homeassistant_govee_config_api }' ~ '}/govee_scene_rotation')
+          - >-
+            homeassistant_govee_scene_rotation_read.false_condition ==
+            "homeassistant_api_token | default('', true) | length > 0"
+          - >-
+            homeassistant_govee_scene_rotation_delete.false_condition ==
+            "homeassistant_api_token | default('', true) | length > 0"
+
+    - name: Load disabled scene rotation with only another automation selected
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"
+      vars:
+        homeassistant_govee_automations_enabled: true
+        homeassistant_govee_leader_entity: ""
+        homeassistant_govee_holidays: "{{ homeassistant_test_govee_holidays }}"
+        homeassistant_govee_off_time: "{{ homeassistant_test_govee_off_time }}"
+        homeassistant_govee_sync_times: []
+        homeassistant_govee_sync_scenes: "{{ homeassistant_test_govee_sync_scenes }}"
+        homeassistant_govee_sync_start: "{{ homeassistant_test_govee_sync_start }}"
+        homeassistant_govee_sync_max_plays: "{{ homeassistant_test_govee_sync_max_plays }}"
+        homeassistant_govee_automation_ids:
+          - govee_off
+        homeassistant_api_token: ""
+
+    - name: Check selected ids skip disabled scene rotation cleanup
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_govee_scene_rotation_read is skipped
+          - homeassistant_govee_scene_rotation_delete is skipped
+          - >-
+            homeassistant_govee_scene_rotation_read.false_condition is
+            search('homeassistant_govee_automation_ids')
+          - >-
+            homeassistant_govee_scene_rotation_delete.false_condition is
+            search('homeassistant_govee_automation_ids')
+          - >-
+            homeassistant_govee_scene_rotation_read.false_condition is
+            search('govee_scene_rotation')
 
     - name: Load only the selected Govee scene rotation automation
       ansible.builtin.include_tasks:

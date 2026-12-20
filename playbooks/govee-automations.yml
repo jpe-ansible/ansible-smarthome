@@ -5,6 +5,10 @@
   gather_facts: false
 
   tasks:
+    - name: Load the Home Assistant role defaults
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/../roles/homeassistant/defaults/main.yml"
+
     - name: Assert the Home Assistant API URL is configured
       ansible.builtin.assert:
         that:
@@ -23,9 +27,10 @@
         - govee_api_url_validation
 
     - name: Resolve the Home Assistant API token
-      ansible.builtin.include_role:
-        name: homeassistant
-        tasks_from: api_token.yml
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../roles/homeassistant/tasks/api_token.yml"
+      vars:
+        homeassistant_repo_root: "{{ playbook_dir }}/.."
 
     - name: Assert the Home Assistant API token resolved
       ansible.builtin.assert:
@@ -36,9 +41,8 @@
       no_log: true
 
     - name: Push Govee automations
-      ansible.builtin.include_role:
-        name: homeassistant
-        tasks_from: govee_automations.yml
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../roles/homeassistant/tasks/govee_automations.yml"
       vars:
         homeassistant_govee_automations_enabled: true
         homeassistant_govee_config_api: "{{ homeassistant_govee_api_url }}/api/config/automation/config"

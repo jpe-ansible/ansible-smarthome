@@ -63,9 +63,14 @@ def test_token_leaf_defaults_name_the_homeassistant_grammar_parts():
 def test_published_arrangement_read_uses_the_controller_side_pattern():
     include_path = API_TOKEN_INCLUDE["ansible.builtin.include_tasks"]
     assert include_path == (
-        "{{ role_path }}/../../playbooks/tasks/read_openbao_leaves.yml"
+        "{{ homeassistant_repo_root | default(role_path ~ '/../..') }}"
+        "/playbooks/tasks/read_openbao_leaves.yml"
     )
-    resolved_include_path = Path(include_path.replace("{{ role_path }}", str(ROLE)))
+    resolved_include_path = Path(
+        include_path.replace(
+            "{{ homeassistant_repo_root | default(role_path ~ '/../..') }}", str(ROLE / "../..")
+        )
+    )
     assert resolved_include_path.resolve() == (
         ROOT / "playbooks/tasks/read_openbao_leaves.yml"
     ).resolve()
