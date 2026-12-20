@@ -3,6 +3,20 @@
   ansible.builtin.set_fact:
     homeassistant_govee_scene_rotation_triggers: []
 
+- name: Ensure Govee brightness percentages are integers in range
+  ansible.builtin.assert:
+    that:
+      - homeassistant_govee_brightness_min_pct is integer
+      - homeassistant_govee_brightness_max_pct is integer
+      - homeassistant_govee_brightness_min_pct >= 1
+      - homeassistant_govee_brightness_min_pct <= homeassistant_govee_brightness_max_pct
+      - homeassistant_govee_brightness_max_pct <= 100
+    fail_msg: >-
+      Govee brightness percentages must be integers with
+      1 <= homeassistant_govee_brightness_min_pct <=
+      homeassistant_govee_brightness_max_pct <= 100.
+    quiet: true
+
 - name: Build sorted Govee scene rotation triggers
   ansible.builtin.set_fact:
     homeassistant_govee_scene_rotation_triggers: >-
@@ -65,6 +79,7 @@
           else []
         )
         + homeassistant_govee_scheduled_automations
+        + [homeassistant_govee_sun_brightness]
         + (
           [homeassistant_govee_scene_rotation]
           if (
@@ -84,6 +99,67 @@
       {{ homeassistant_govee_sync_times | default([], true) | length | to_json }}
     homeassistant_govee_sync_max_plays_json: >-
       {{ homeassistant_govee_sync_max_plays | default(2) | int | to_json }}
+    homeassistant_govee_sync_entities_json: >-
+      {{ homeassistant_govee_sync_scenes | default([], true)
+         | map('dict2items') | flatten | map(attribute='key') | unique | list | to_json }}
+    homeassistant_govee_brightness_max_pct_json: >-
+      {{ homeassistant_govee_brightness_max_pct | to_json }}
+    homeassistant_govee_brightness_min_pct_json: >-
+      {{ homeassistant_govee_brightness_min_pct | to_json }}
+    homeassistant_govee_brightness_action:
+      choose:
+        - conditions:
+            - condition: template
+              value_template: >-
+                {% raw %}{% set entities = {% endraw %}{{ homeassistant_govee_sync_entities_json }}{% raw %} %}
+                {{ expand(entities) | selectattr('state', 'equalto', 'on') | list | length > 0 }}
+                {% endraw %}
+          sequence:
+            - action: light.turn_on
+              target:
+                entity_id: >-
+                  {% raw %}{% set entities = {% endraw %}{{ homeassistant_govee_sync_entities_json }}{% raw %} %}
+                  {{ expand(entities) | selectattr('state', 'equalto', 'on') | map(attribute='entity_id') | list }}
+                  {% endraw %}
+              data:
+                brightness_pct: >-
+                  {% raw %}{% set max_pct = {% endraw %}{{ homeassistant_govee_brightness_max_pct_json }}{% raw %} %}
+                  {% set min_pct = {% endraw %}{{ homeassistant_govee_brightness_min_pct_json }}{% raw %} %}
+                  {% if state_attr('sun.sun', 'elevation') | float(0) > 0 %}
+                    {% set brightness = max_pct %}
+                  {% else %}
+                    {% set sunset = as_timestamp(state_attr('sun.sun', 'next_setting')) - 86400 %}
+                    {% set sunrise = as_timestamp(state_attr('sun.sun', 'next_rising')) %}
+                    {% set duration = sunrise - sunset %}
+                    {% if duration > 0 %}
+                      {% set progress = (as_timestamp(now()) - sunset) / duration %}
+                      {% set brightness = max_pct + (min_pct - max_pct) * progress %}
+                    {% else %}
+                      {% set brightness = min_pct %}
+                    {% endif %}
+                  {% endif %}
+                  {{ [min_pct, [max_pct, brightness] | min] | max | round(0) | int }}
+                  {% endraw %}
+    homeassistant_govee_sun_brightness:
+      id: govee_sun_brightness
+      alias: Set Govee brightness from the sun
+      description: Set configured Govee lights to the daytime or overnight brightness.
+      mode: single
+      triggers:
+        - trigger: time_pattern
+          minutes: "7"
+        - trigger: time_pattern
+          minutes: "22"
+        - trigger: time_pattern
+          minutes: "37"
+        - trigger: time_pattern
+          minutes: "52"
+        - trigger: sun
+          event: sunset
+        - trigger: sun
+          event: sunrise
+      conditions: []
+      actions: "{{ [homeassistant_govee_brightness_action] }}"
     homeassistant_govee_follow_leader:
       id: govee_follow_leader
       alias: Follow the Govee leader
@@ -234,6 +310,7 @@
                   entity_id: !unsafe "{{ repeat.item.key }}"
                 data:
                   effect: !unsafe "{{ repeat.item.value }}"
+        - "{{ homeassistant_govee_brightness_action }}"
 
 - name: Select requested Govee automation configurations
   ansible.builtin.set_fact:

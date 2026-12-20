@@ -46,6 +46,9 @@ homeassistant_govee_holidays:
     effect: "Christmas"
 # Local time when the holiday lights are turned off.
 homeassistant_govee_off_time: "23:30:00"
+# Daytime maximum and overnight minimum Govee brightness percentages.
+homeassistant_govee_brightness_max_pct: 100
+homeassistant_govee_brightness_min_pct: 10
 # Local times, HH:MM:SS, for scene rotation; empty disables.
 homeassistant_govee_sync_times: []
 # Rotation: list of mappings, each light entity id -> scene name,
