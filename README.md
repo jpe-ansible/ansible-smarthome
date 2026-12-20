@@ -60,9 +60,11 @@ supplied at run time:
 
 ```sh
 nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections \
-  ansible-playbook -i localhost, -c local playbooks/govee-automations.yml \
+  ansible-playbook -i inventory/hosts.yml -c local playbooks/govee-automations.yml \
   -e "homeassistant_govee_api_url=${HOMEASSISTANT_GOVEE_API_URL}"
 ```
+
+Set `homeassistant_govee_allow_http: true` only for a Home Assistant instance reachable only over plain HTTP on a trusted LAN.
 
 ## Runtime environment variable names
 

@@ -35,6 +35,58 @@
     homeassistant_test_govee_sync_max_plays: 2
 
   tasks:
+    - name: Run the Govee URL validation with HTTP and no opt-in
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - localhost,
+          - -c
+          - local
+          - "{{ playbook_dir }}/../../../playbooks/govee-automations.yml"
+          - --tags
+          - govee_api_url_validation
+          - -e
+          - homeassistant_govee_api_url=http://homeassistant.test
+      register: homeassistant_test_govee_http_denied
+      changed_when: false
+      failed_when: false
+
+    - name: Check HTTP Govee API URL is refused without opt-in
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_http_denied.rc != 0
+          - >-
+            (homeassistant_test_govee_http_denied.stdout
+             ~ homeassistant_test_govee_http_denied.stderr)
+            is search('http:// requires homeassistant_govee_allow_http=true for a trusted LAN')
+
+    - name: Run the Govee URL validation with HTTP and opt-in
+      ansible.builtin.command:
+        argv:
+          - ansible-playbook
+          - -i
+          - localhost,
+          - -c
+          - local
+          - "{{ playbook_dir }}/../../../playbooks/govee-automations.yml"
+          - --tags
+          - govee_api_url_validation
+          - -e
+          - homeassistant_govee_api_url=http://homeassistant.test
+          - -e
+          - homeassistant_govee_allow_http=true
+      register: homeassistant_test_govee_http_allowed
+      changed_when: false
+      failed_when: false
+
+    - name: Check HTTP Govee API URL is accepted with opt-in
+      ansible.builtin.assert:
+        quiet: true
+        that:
+          - homeassistant_test_govee_http_allowed.rc == 0
+
     - name: Load Govee automation data with a leader configured
       ansible.builtin.include_tasks:
         file: "{{ playbook_dir }}/../../../roles/homeassistant/tasks/govee_automations.yml"

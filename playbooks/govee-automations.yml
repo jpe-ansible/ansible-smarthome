@@ -10,9 +10,17 @@
         that:
           - homeassistant_govee_api_url is defined
           - homeassistant_govee_api_url | default('', true) | length > 0
-          - homeassistant_govee_api_url | default('', true) is match('^https?://')
-        fail_msg: "Set homeassistant_govee_api_url to the Home Assistant base URL."
+          - >-
+            (homeassistant_govee_api_url | default('', true) is match('^https://'))
+            or
+            (homeassistant_govee_allow_http | default(false) | bool
+             and homeassistant_govee_api_url | default('', true) is match('^http://'))
+        fail_msg: >-
+          Set homeassistant_govee_api_url to an https:// base URL. http:// requires
+          homeassistant_govee_allow_http=true for a trusted LAN.
         quiet: true
+      tags:
+        - govee_api_url_validation
 
     - name: Resolve the Home Assistant API token
       ansible.builtin.include_role:
