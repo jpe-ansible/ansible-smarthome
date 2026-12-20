@@ -23,9 +23,9 @@
         light.b: B3
     homeassistant_test_govee_sync_start: "2026-12-20"
     homeassistant_test_govee_sync_max_plays: 2
-    homeassistant_test_govee_scene_entities_json: >-
-      {{ homeassistant_test_govee_sync_scenes
-         | map('dict2items') | flatten | map(attribute='key') | unique | list | to_json }}
+    homeassistant_test_govee_expected_scene_entities:
+      - light.a
+      - light.b
 
   tasks:
     - name: Load the Home Assistant Govee tasks as data
@@ -294,15 +294,15 @@
              | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
              .actions[0].repeat.sequence[0].continue_on_error == true
           - >-
-            homeassistant_test_govee_scene_entities_json in
+            homeassistant_test_govee_expected_scene_entities[0] in
             ((homeassistant_test_govee_automations_with_scene_rotation
-              | selectattr('id', 'equalto', 'govee_sun_brightness') | first)
-              .actions[0].choose[0].sequence[0].target.entity_id)
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+              .actions[0].repeat.for_each)
           - >-
+            homeassistant_test_govee_expected_scene_entities[1] in
             ((homeassistant_test_govee_automations_with_scene_rotation
-              | selectattr('id', 'equalto', 'govee_sun_brightness') | first)
-              .actions[0].choose[0].sequence[0].target.entity_id)
-            is search("selectattr\('state', 'equalto', 'on'\)")
+              | selectattr('id', 'equalto', 'govee_scene_rotation') | first)
+              .actions[0].repeat.for_each)
           - >-
             ((homeassistant_test_govee_automations_with_scene_rotation
               | selectattr('id', 'equalto', 'govee_scene_rotation') | first).actions | last)

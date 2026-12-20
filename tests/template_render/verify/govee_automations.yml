@@ -143,7 +143,7 @@
              | select('search', "integration_entities\\('govee_light_local'\\)")
              | list | length) == 4
           - homeassistant_test_govee_follow.mode == 'restart'
-          - homeassistant_test_govee_follow.triggers | length == 3
+          - homeassistant_test_govee_follow.triggers | length == 2
           - >-
             (homeassistant_test_govee_follow.triggers
              | map(attribute='trigger') | unique | list) == ['state']
@@ -154,7 +154,7 @@
           - >-
             (homeassistant_test_govee_follow.triggers
              | map(attribute='attribute') | list | sort)
-            == ['brightness', 'effect', 'rgb_color']
+            == ['effect', 'rgb_color']
           # Both branches exclude the leader; the effect branch sends no color and
           # the color branch sends no effect, since the lights reject both at once.
           - homeassistant_test_govee_follow_branches | length == 2
@@ -190,6 +190,14 @@
           - >-
             homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].target.entity_id
             is search("selectattr\('state', 'equalto', 'on'\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].target.entity_id
+            is search("integration_entities\('govee_light_local'\)")
+          - >-
+            homeassistant_test_govee_sun_brightness.actions[0].choose[0].conditions[0].value_template
+            is search("selectattr\('state', 'equalto', 'on'\)")
+          - homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence | length == 1
+          - homeassistant_test_govee_follow.conditions == []
           - >-
             homeassistant_test_govee_sun_brightness.actions[0].choose[0].sequence[0].data.brightness_pct
             is search("is_state\\('sun.sun', 'above_horizon'\\)")

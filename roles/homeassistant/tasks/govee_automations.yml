@@ -113,9 +113,6 @@
       {{ homeassistant_govee_sync_times | default([], true) | length | to_json }}
     homeassistant_govee_sync_max_plays_json: >-
       {{ homeassistant_govee_sync_max_plays | default(2) | int | to_json }}
-    homeassistant_govee_sync_entities_json: >-
-      {{ homeassistant_govee_sync_scenes | default([], true)
-         | map('dict2items') | flatten | map(attribute='key') | unique | list | to_json }}
     homeassistant_govee_brightness_max_pct_json: >-
       {{ homeassistant_govee_brightness_max_pct | to_json }}
     homeassistant_govee_brightness_min_pct_json: >-
@@ -125,14 +122,14 @@
         - conditions:
             - condition: template
               value_template: >-
-                {% raw %}{% set entities = {% endraw %}{{ homeassistant_govee_sync_entities_json }}{% raw %} %}
+                {% raw %}{% set entities = integration_entities('govee_light_local') %}
                 {{ expand(entities) | selectattr('state', 'equalto', 'on') | list | length > 0 }}
                 {% endraw %}
           sequence:
             - action: light.turn_on
               target:
                 entity_id: >-
-                  {% raw %}{% set entities = {% endraw %}{{ homeassistant_govee_sync_entities_json }}{% raw %} %}
+                  {% raw %}{% set entities = integration_entities('govee_light_local') %}
                   {{ expand(entities) | selectattr('state', 'equalto', 'on') | map(attribute='entity_id') | list }}
                   {% endraw %}
               data:
@@ -157,7 +154,7 @@
     homeassistant_govee_sun_brightness:
       id: govee_sun_brightness
       alias: Set Govee brightness from the sun
-      description: Set configured Govee lights to the daytime or overnight brightness.
+      description: Set currently on Govee lights to the daytime or overnight brightness.
       mode: single
       triggers:
         - trigger: time_pattern
@@ -177,15 +174,12 @@
     homeassistant_govee_follow_leader:
       id: govee_follow_leader
       alias: Follow the Govee leader
-      description: Copy the leader light color, brightness, and effect to other Govee lights.
+      description: Copy the leader light color and effect, with its brightness, to other Govee lights.
       mode: restart
       triggers:
         - trigger: state
           entity_id: "{{ homeassistant_govee_leader_entity }}"
           attribute: rgb_color
-        - trigger: state
-          entity_id: "{{ homeassistant_govee_leader_entity }}"
-          attribute: brightness
         - trigger: state
           entity_id: "{{ homeassistant_govee_leader_entity }}"
           attribute: effect
