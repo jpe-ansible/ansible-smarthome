@@ -81,7 +81,7 @@
   when:
     - homeassistant_restore_pending | bool
     - not ansible_check_mode
-    - homeassistant_restore_result.success | default(false) is sameas true
+    - homeassistant_restore_probe.status | default(0) == 200
 
 - name: Push Govee automations through the Home Assistant API
   ansible.builtin.include_tasks: govee_automations.yml

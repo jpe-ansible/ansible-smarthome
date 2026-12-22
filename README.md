@@ -45,7 +45,8 @@ keep the API token in OpenBao. The role reuses the token resolved by
 `roles/homeassistant/tasks/api_token.yml`; it does not accept a separate
 restore-token variable.
 
-A successful restore creates
+The restore counts as successful when the source instance's token works on the
+restored instance. A successful restore creates
 `<homeassistant_data_dir>/.restore-<backup-id>.done`. Later converges skip that
 backup ID. Choose a different ID to restore a different backup. The current
 Home Assistant collection tag sets `home_assistant_version` to `2026.12.2`,

@@ -81,29 +81,18 @@ def test_restore_actions_are_gated_by_the_backup_marker():
     )
 
     tasks = [task.get("name") for task in restore["block"]]
-    assert tasks.index("Read the Home Assistant native restore result") < tasks.index(
-        "Require a successful Home Assistant native restore"
+    probe_name = "Require the source token to work on the restored Home Assistant"
+    assert tasks.index("Restart Home Assistant to process the native restore instruction") < tasks.index(
+        probe_name
     )
-    assert tasks.index("Require a successful Home Assistant native restore") < tasks.index(
-        "Mark the Home Assistant backup as restored"
-    )
+    assert tasks.index(probe_name) < tasks.index("Mark the Home Assistant backup as restored")
 
-    result_read = _named_task(restore["block"], "Read the Home Assistant native restore result")
-    result_assert = _named_task(
-        restore["block"], "Require a successful Home Assistant native restore"
-    )
-    assert result_read["ansible.builtin.slurp"]["src"].endswith(
-        "/config/.HA_RESTORE_RESULT"
-    )
-    assert result_assert["ansible.builtin.assert"]["that"] == [
-        "homeassistant_restore_result.success is defined",
-        "homeassistant_restore_result.success is sameas true",
-    ]
-    success_condition = result_assert["ansible.builtin.assert"]["that"][1]
-    assert _evaluate(success_condition, {"homeassistant_restore_result": {"success": True}})
-    assert not _evaluate(
-        success_condition, {"homeassistant_restore_result": {"success": False}}
-    )
+    # Home Assistant deletes its restore result file while it starts, so nothing may read it.
+    assert ".HA_RESTORE_RESULT" not in (ROLE / "tasks/restore.yml").read_text(encoding="utf-8")
+    probe = _named_task(restore["block"], probe_name)
+    assert probe["ansible.builtin.uri"]["status_code"] == 200
+    assert _evaluate(probe["until"], {"homeassistant_restore_probe": {"status": 200}})
+    assert not _evaluate(probe["until"], {"homeassistant_restore_probe": {"status": 401}})
 
 
 def test_restore_reuses_the_resolved_api_token_and_renders_native_instruction():
@@ -199,15 +188,15 @@ def test_pending_restore_defers_the_http_settings_until_after_the_restore():
     assert _template(apply["vars"]["home_assistant_api_token"], {"homeassistant_api_token": "t"}) == "t"
     assert apply["no_log"] is True
     for is_pending, check_mode, result, expected in [
-        (True, False, {"success": True}, True),
-        (True, False, {"success": False}, False),
+        (True, False, {"status": 200}, True),
+        (True, False, {"status": 401}, False),
         (True, False, None, False),
-        (True, True, {"success": True}, False),
-        (False, False, {"success": True}, False),
+        (True, True, {"status": 200}, False),
+        (False, False, {"status": 200}, False),
     ]:
         variables = {"homeassistant_restore_pending": is_pending, "ansible_check_mode": check_mode}
         if result is not None:
-            variables["homeassistant_restore_result"] = result
+            variables["homeassistant_restore_probe"] = result
         assert all(_evaluate(condition, variables) for condition in apply["when"]) is expected
 
 
@@ -260,8 +249,6 @@ def test_restore_readback_skips_in_check_mode():
     )["block"]
     for name in [
         "Wait for the restored Home Assistant API to answer",
-        "Read the Home Assistant native restore result",
-        "Parse the Home Assistant native restore result",
-        "Require a successful Home Assistant native restore",
+        "Require the source token to work on the restored Home Assistant",
     ]:
         assert _named_task(restore_block, name)["when"] == "not ansible_check_mode", name

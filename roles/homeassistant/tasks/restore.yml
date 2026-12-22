@@ -82,11 +82,6 @@
         mode: "0600"
       no_log: true
 
-    - name: Remove a stale Home Assistant restore result
-      ansible.builtin.file:
-        path: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
-        state: absent
-
     # Home Assistant deletes this instruction when read; remove_after_restore keeps the downloaded backup.
     - name: Write the Home Assistant native restore instruction
       ansible.builtin.copy:
@@ -121,26 +116,24 @@
       changed_when: false
       when: not ansible_check_mode
 
-    - name: Read the Home Assistant native restore result
-      ansible.builtin.slurp:
-        src: "{{ homeassistant_data_dir }}/config/.HA_RESTORE_RESULT"
-      register: homeassistant_restore_result_file
+    # Home Assistant reads and deletes its restore result file while it starts, so
+    # the file is gone once the API answers. The source instance's token
+    # authenticates here only when the source's auth store was restored.
+    # shortcut: cannot prove a second restore from the same source; a new backup ID
+    # on an already restored instance needs a check of its contents.
+    - name: Require the source token to work on the restored Home Assistant
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ homeassistant_port }}/api/config"
+        headers:
+          Authorization: "Bearer {{ homeassistant_restore_source_token }}"
+        status_code: 200
+        timeout: 5
+      register: homeassistant_restore_probe
+      retries: 12
+      delay: 5
+      until: homeassistant_restore_probe.status | default(0) == 200
       changed_when: false
-      when: not ansible_check_mode
-
-    - name: Parse the Home Assistant native restore result
-      ansible.builtin.set_fact:
-        homeassistant_restore_result: >-
-          {{ homeassistant_restore_result_file.content | b64decode | from_json }}
-      when: not ansible_check_mode
-
-    - name: Require a successful Home Assistant native restore
-      ansible.builtin.assert:
-        that:
-          - homeassistant_restore_result.success is defined
-          - homeassistant_restore_result.success is sameas true
-        fail_msg: Home Assistant did not report a successful native restore.
-        quiet: true
+      no_log: true
       when: not ansible_check_mode
 
     - name: Mark the Home Assistant backup as restored
