@@ -25,6 +25,16 @@ to deploy it. The play
 adds the printer and login from OpenBao through the
 `jacobpevans.home_assistant.bambuddy` collection role.
 
+## Speech
+
+The Home Assistant role deploys the Wyoming speech-to-text and text-to-speech
+services beside Home Assistant, on the guest's CPU. Set
+`homeassistant_wyoming_whisper_model` to choose the speech-to-text model, or set
+`homeassistant_companion_wyoming_enabled` to `false` to leave both services out.
+
+The first start downloads the models. With `auto` and English, the speech-to-text
+service needs about 1 GB of memory.
+
 ## Home Assistant backup restore
 
 The Home Assistant role can restore one backup from another instance through
