@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.2.0...v0.3.0) (2026-12-22)
+
+
+### Features
+
+* **homeassistant:** run speech recognition on the guest CPU ([#15](https://github.com/jpe-ansible/ansible-smarthome/issues/15)) ([6db568d](https://github.com/jpe-ansible/ansible-smarthome/commit/6db568d1429790c6c30a1d9e4c924c21032d5d64))
+
+
+### Bug Fixes
+
+* **homeassistant:** check a restore with the source token ([#17](https://github.com/jpe-ansible/ansible-smarthome/issues/17)) ([5114d6c](https://github.com/jpe-ansible/ansible-smarthome/commit/5114d6cb962b67ab03bf1bade5e0d97951b2e81d))
+* **homeassistant:** leave the proxy settings alone until a restore has run ([#18](https://github.com/jpe-ansible/ansible-smarthome/issues/18)) ([927ef20](https://github.com/jpe-ansible/ansible-smarthome/commit/927ef20e6942c993b0c4e040629af1dde49d537b))
+
 ## [0.2.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
