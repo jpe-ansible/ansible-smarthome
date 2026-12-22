@@ -5,12 +5,19 @@ infrastructure inventory. The `homeassistant` role supplies the deployment
 configuration, while pinned collections provide shared Docker setup and Home
 Assistant deployment tasks.
 
-## Run
+## Installation
 
-Enter the Nix development shell, install the pinned collections, then run the site playbook:
+Install the pinned collections in the Nix development shell:
 
 ```sh
 nix develop --command ansible-galaxy collection install -r requirements.yml -p .ansible/collections
+```
+
+## Usage
+
+Run the site playbook:
+
+```sh
 nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections ansible-playbook -i inventory/hosts.yml playbooks/site.yml
 ```
 
@@ -24,6 +31,12 @@ its own `bambuddy` tag. Run
 to deploy it. The play
 adds the printer and login from OpenBao through the
 `jacobpevans.home_assistant.bambuddy` collection role.
+
+People sign in through Authelia, and a first sign-in creates their account in
+the `Household` group. Bambuddy skips its Authelia sign-in when that group does
+not exist, so create it before the first deploy: the `Operators` rights, plus
+reading all files, archives and queue items, without changing printers. The local
+administrator signs in at `/login?fallback=local`.
 
 ## Speech
 
