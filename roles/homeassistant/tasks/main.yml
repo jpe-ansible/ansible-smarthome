@@ -91,14 +91,14 @@
     - homeassistant_govee_automations_enabled | bool
     - homeassistant_api_token | default('', true) | length > 0
 
-# Opt-in companion services from the same collection (see the flag block in
+# Companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same
-# name on this guest; every flag defaults to false, so nothing below runs
-# until an operator opts in. The companions assume a running Docker daemon
+# name on this guest; every flag except Wyoming's defaults to false.
+# The companions assume a running Docker daemon
 # and do not install it -- the docker_engine meta dependency this role
-# already pulls in provides it. The only value handed over is the role's
-# Compose project directory, derived from homeassistant_data_dir; every
-# other option keeps its collection default.
+# already pulls in provides it. Each role gets its Compose project directory,
+# derived from homeassistant_data_dir, and Wyoming also gets its
+# speech-to-text model; every other option keeps its collection default.
 
 - name: Deploy Matter Server via the jacobpevans.home_assistant collection
   ansible.builtin.include_role:
@@ -119,6 +119,7 @@
     name: jacobpevans.home_assistant.wyoming
   vars:
     wyoming_base_dir: "{{ homeassistant_data_dir }}/wyoming"
+    wyoming_whisper_model: "{{ homeassistant_wyoming_whisper_model }}"
   when: homeassistant_companion_wyoming_enabled | bool
 
 - name: Deploy AirConnect via the jacobpevans.home_assistant collection

@@ -13,9 +13,8 @@ front Home Assistant yields an empty URL, which skips the check.
 
 The role also offers the collection's companion services, each behind a
 homeassistant_companion_<name>_enabled flag that deploys the collection role
-of the same name. Those flags must all default to false so an untouched
-converge renders exactly what it did before the companions existed, and each
-one must gate only its own include_role.
+of the same name. Only the Wyoming flag defaults to true, and each flag must
+gate only its own include_role.
 """
 
 from pathlib import Path
@@ -139,12 +138,12 @@ COMPANION_BASE_VARS = {
 }
 
 
-def test_companion_flags_all_default_false():
+def test_only_the_wyoming_companion_is_on_by_default():
     assert {
         key: value for key, value in DEFAULTS.items()
         if key.startswith("homeassistant_companion_")
     } == {
-        f"homeassistant_companion_{name}_enabled": False
+        f"homeassistant_companion_{name}_enabled": name == "wyoming"
         for name in COMPANION_BASE_VARS
     }
 
@@ -162,9 +161,10 @@ def test_each_companion_flag_gates_its_own_collection_role():
             == f"jacobpevans.home_assistant.{name}"
         )
         assert include["when"] == f"homeassistant_companion_{name}_enabled | bool"
-        assert include["vars"] == {
-            base_var: "{{ homeassistant_data_dir }}/" + name
-        }
+        expected = {base_var: "{{ homeassistant_data_dir }}/" + name}
+        if name == "wyoming":
+            expected["wyoming_whisper_model"] = "{{ homeassistant_wyoming_whisper_model }}"
+        assert include["vars"] == expected
     # Every companion include comes after the Home Assistant deploy, and no
     # companion is included twice.
     include_indexes = [
