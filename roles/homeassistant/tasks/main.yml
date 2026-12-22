@@ -31,23 +31,28 @@
 - name: Resolve the Home Assistant API token from OpenBao
   ansible.builtin.import_tasks: api_token.yml
 
-# Until a restore has run, the API token belongs to the restore source: this
+# While a restore is pending, the API token belongs to the restore source: this
 # instance accepts it only after the restore copies the source's auth here. So
-# every deploy before the restore skips the http settings, and the deploy after
-# it applies them.
+# the first deploy skips the http settings, and the deploy after the restore
+# applies them. An instance without a user accepts no token at all; Home
+# Assistant writes its onboarding file when the first user exists.
 - name: Check whether a Home Assistant restore is pending
-  ansible.builtin.find:
-    paths: "{{ homeassistant_data_dir }}"
-    patterns: ".restore-*.done"
-    hidden: true
-  register: homeassistant_restore_markers
+  ansible.builtin.stat:
+    path: "{{ homeassistant_restore_marker_path }}"
+  register: homeassistant_restore_marker_before
+  when: homeassistant_restore_enabled | bool
+
+- name: Check whether Home Assistant has a user
+  ansible.builtin.stat:
+    path: "{{ homeassistant_data_dir }}/.storage/onboarding"
+  register: homeassistant_onboarding_file
 
 - name: Note whether a Home Assistant restore is pending
   ansible.builtin.set_fact:
     homeassistant_restore_pending: >-
-      {{ homeassistant_restore_marker_path not in (homeassistant_restore_markers.files | map(attribute='path'))
-         if homeassistant_restore_enabled | bool
-         else homeassistant_restore_markers.files | length == 0 }}
+      {{ not homeassistant_onboarding_file.stat.exists
+         or ((homeassistant_restore_enabled | bool)
+             and not (homeassistant_restore_marker_before.stat.exists | default(false))) }}
 
 - name: Deploy Home Assistant via the jacobpevans.home_assistant collection
   ansible.builtin.include_role:

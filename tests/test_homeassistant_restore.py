@@ -159,18 +159,19 @@ def test_pending_restore_defers_the_http_settings_until_after_the_restore():
     pending = _named_task(MAIN_TASKS, "Note whether a Home Assistant restore is pending")[
         "ansible.builtin.set_fact"
     ]["homeassistant_restore_pending"]
-    this, other = {"path": "/d/.restore-a.done"}, {"path": "/d/.restore-b.done"}
-    for enabled, files, expected in [
-        (True, [], True),
-        (True, [other], True),
-        (True, [this], False),
-        (False, [], True),
-        (False, [other], False),
+    absent = {"stat": {"exists": False}}
+    present = {"stat": {"exists": True}}
+    skipped = {"skipped": True, "changed": False}
+    for onboarding, enabled, marker, expected in [
+        (present, True, absent, True),
+        (present, True, present, False),
+        (present, False, skipped, False),
+        (absent, False, skipped, True),
     ]:
         variables = {
+            "homeassistant_onboarding_file": onboarding,
             "homeassistant_restore_enabled": enabled,
-            "homeassistant_restore_marker_path": this["path"],
-            "homeassistant_restore_markers": {"files": files},
+            "homeassistant_restore_marker_before": marker,
         }
         assert str(_template(pending, variables)).strip() == str(expected)
 
