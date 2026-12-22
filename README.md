@@ -53,6 +53,9 @@ Home Assistant collection tag sets `home_assistant_version` to `2026.12.2`,
 which meets the minimum version required by the backup contract; keep the image
 at or above the version recorded in a backup.
 
+The role leaves the reverse-proxy settings alone while a restore is pending or
+Home Assistant has no user yet, because it accepts no API token until then.
+
 ## Govee automations
 
 Set `homeassistant_govee_automations_enabled` to `true` to have the role manage

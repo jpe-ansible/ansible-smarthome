@@ -162,12 +162,14 @@ def test_pending_restore_defers_the_http_settings_until_after_the_restore():
     absent = {"stat": {"exists": False}}
     present = {"stat": {"exists": True}}
     skipped = {"skipped": True, "changed": False}
-    for enabled, marker, expected in [
-        (True, absent, True),
-        (True, present, False),
-        (False, skipped, False),
+    for onboarding, enabled, marker, expected in [
+        (present, True, absent, True),
+        (present, True, present, False),
+        (present, False, skipped, False),
+        (absent, False, skipped, True),
     ]:
         variables = {
+            "homeassistant_onboarding_file": onboarding,
             "homeassistant_restore_enabled": enabled,
             "homeassistant_restore_marker_before": marker,
         }
