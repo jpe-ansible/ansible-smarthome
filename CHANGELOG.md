@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **homeassistant:** drop the Govee automation generator ([#22](https://github.com/jpe-ansible/ansible-smarthome/issues/22)) ([bc0aca7](https://github.com/jpe-ansible/ansible-smarthome/commit/bc0aca780e9c24d9cceeccfc78a34a75190b7aa4))
+* **nautobot:** add the smart-home device job ([#24](https://github.com/jpe-ansible/ansible-smarthome/issues/24)) ([927b026](https://github.com/jpe-ansible/ansible-smarthome/commit/927b0267d2ea74786549b38c5d6ab423b0aff660))
+* **skills:** report the room with stale air once a day ([#20](https://github.com/jpe-ansible/ansible-smarthome/issues/20)) ([a4228db](https://github.com/jpe-ansible/ansible-smarthome/commit/a4228dbe93c2b7e552d3bcff1a748fb324f2a5bb))
+
 ## [0.3.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.2.0...v0.3.0) (2026-12-22)
 
 
