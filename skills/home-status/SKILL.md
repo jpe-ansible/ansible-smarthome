@@ -30,12 +30,14 @@ metadata:
 
 1. Read the live state once.
 2. Look for these, in this order: water or smoke alarm, a door or lock left
-   open, a freezer or aquarium device without power, carbon dioxide above
-   1200 ppm, a sensor that has stopped reporting, a device that has been
-   unavailable since the last digest.
+   open, a freezer or aquarium device without power, a sensor that has stopped
+   reporting, a device that has been unavailable since the last digest.
 3. Write the most important one or two in a single line, with the room and the
    value. Name what a person should do, if anything.
-4. If there is nothing unusual, there is nothing to report.
+4. Air, in the morning digest only: read the sensor `Rooms with stale air`. Name
+   the room with the most hours above 1200 ppm carbon dioxide, those hours and
+   its highest value. Skip this when the list is empty.
+5. If there is nothing unusual, there is nothing to report.
 
 ## Pitfalls
 
