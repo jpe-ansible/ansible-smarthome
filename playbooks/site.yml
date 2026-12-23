@@ -45,6 +45,7 @@
   vars:
     bambuddy_auth_enabled: true
     bambuddy_admin_username: admin
+    bambuddy_external_url: "https://3d.{{ ingress_domain }}"
     bambuddy_oidc_name: Authelia
     bambuddy_oidc_issuer_url: "https://{{ tofu_data.containers.authelia.hostname }}.{{ ingress_domain }}"
     # A group in Bambuddy's own data. The built-in Operators group hides files
