@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.6.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.5.1...v0.6.0) (2026-12-23)
+
+
+### Features
+
+* **skills:** cover the tree lights and the chandelier in the light show ([140dd04](https://github.com/jpe-ansible/ansible-smarthome/commit/140dd04bc94b6ee6393eabbaaa115dd10f6e6863))
+* **skills:** leave the plate check to a person ([6363036](https://github.com/jpe-ansible/ansible-smarthome/commit/6363036ad242d5aee2a1afc4697a32f335a0d36d))
+
+
+### Bug Fixes
+
+* **repo:** remove the assistant skills, they are not Ansible content ([8d617f8](https://github.com/jpe-ansible/ansible-smarthome/commit/8d617f8005fc7a0f371aa7355031da0171f4214c))
+* **repo:** remove the assistant skills, they are not Ansible content ([#28](https://github.com/jpe-ansible/ansible-smarthome/issues/28)) ([9432fdd](https://github.com/jpe-ansible/ansible-smarthome/commit/9432fdd2c272a7d5affea980be17eb824cb306fb))
+
 ## [0.5.1](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.5.0...v0.5.1) (2026-12-23)
 
 
