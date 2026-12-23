@@ -45,6 +45,11 @@
   vars:
     bambuddy_auth_enabled: true
     bambuddy_admin_username: admin
+    bambuddy_oidc_name: Authelia
+    bambuddy_oidc_issuer_url: "https://{{ tofu_data.containers.authelia.hostname }}.{{ ingress_domain }}"
+    # A group in Bambuddy's own data. The built-in Operators group hides files
+    # that other people saved.
+    bambuddy_oidc_default_group: Household
     bambuddy_arrangement_mount: config
     bambuddy_arrangement_path: openbao/arrangement
     bambuddy_admin_password_leaf:
@@ -105,9 +110,34 @@
                 resolver_input: "{{ bambuddy_printer_hostname_config_leaf }}"
                 field_input: "{{ bambuddy_printer_hostname_config_leaf }}"
 
+        - name: Read the Authelia client secrets
+          community.hashi_vault.vault_kv2_get:
+            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
+            auth_method: token
+            token: "{{ lookup('env', 'BAO_TOKEN') }}"
+            engine_mount_point: secret
+            path: apps/authelia
+            ca_cert: "{{ openbao_ca_path }}"
+            proxies:
+              http: ""
+              https: ""
+          register: bambuddy_authelia_read
+          check_mode: false
+          changed_when: false
+          failed_when: false
+          delegate_to: localhost
+          connection: local
+          become: false
+          vars:
+            ansible_become: false
+          no_log: true
+
         - name: Require Bambuddy and printer credentials
           ansible.builtin.assert:
             that:
+              - >-
+                ((bambuddy_authelia_read.secret | default({}, true))
+                .get('authelia_oidc_bambuddy_client_secret', '') | string | length) > 0
               - bambuddy_admin_password_read.msg is not defined
               - bambuddy_printer_access_code_read.msg is not defined
               - bambuddy_printer_serial_read.msg is not defined
@@ -134,6 +164,8 @@
             bambuddy_admin_password: >-
               {{ (bambuddy_admin_password_read.secret | default({}, true))
                  .get(bambuddy_admin_password_field, '') }}
+            bambuddy_oidc_client_secret: >-
+              {{ bambuddy_authelia_read.secret.authelia_oidc_bambuddy_client_secret }}
             bambuddy_printers:
               - name: A1
                 serial_number: >-
