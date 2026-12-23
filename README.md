@@ -69,19 +69,6 @@ at or above the version recorded in a backup.
 The role leaves the reverse-proxy settings alone while a restore is pending or
 Home Assistant has no user yet, because it accepts no API token until then.
 
-## Assistant skills
-
-`skills/` holds what the smart-home assistant knows how to do, one directory per
-skill with a `SKILL.md`. The agent bundle copies the tree as it is, so a change
-here reaches the assistant with the next bundle and deploy.
-
-| Skill | Use |
-| --- | --- |
-| `christmas-lights` | Choose, pause and check the light show |
-| `home-status` | Answer state questions, write the daily digest |
-| `printing-3d` | Prepare and queue a print that a person starts |
-| `device-care` | Find broken devices, file tasks, weekly review |
-
 ## Runtime environment variable names
 
 - `BAO_ADDR`

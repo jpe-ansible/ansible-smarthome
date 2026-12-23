@@ -3,9 +3,9 @@
 ## Repository scope
 
 This repository owns the Home Assistant Ansible consumer: its role, dynamic
-inventory mapping, site playbook, the smart-home assistant's skills, and the
-Nautobot job in `jobs/` that records Home Assistant's devices. Keep the
-converge behavior aligned with the Home Assistant play and role it imports.
+inventory mapping, site playbook, and the Nautobot job in `jobs/` that records
+Home Assistant's devices. Agent skills are not Ansible content and live with the
+agent bundles, not here. Keep the converge behavior aligned with the Home Assistant play and role it imports.
 
 ## Inventory and environment
 
@@ -20,13 +20,6 @@ converge behavior aligned with the Home Assistant play and role it imports.
 - Reference shared roles by fully qualified collection name.
 - Preserve role behavior unless a task explicitly authorizes a behavior change.
 - Do not add custom scripts or weaken lint, hooks, or tests.
-
-## Assistant skills
-
-- Keep one skill per duty in `skills/<name>/SKILL.md`: When to Use, Procedure,
-  Pitfalls, Verification.
-- State what the assistant does and must not do. Leave out device identifiers,
-  addresses, channel ids and personal data.
 
 ## Validation
 
