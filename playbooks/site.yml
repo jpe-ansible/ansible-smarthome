@@ -91,6 +91,12 @@
                 field_fact: bambuddy_admin_password_field
                 resolver_input: "{{ bambuddy_admin_password_leaf }}"
                 field_input: "{{ bambuddy_admin_password_leaf | combine({'kind': 'PASSWORD'}) }}"
+              - result_fact: bambuddy_client_secret_read
+                mount_fact: bambuddy_client_secret_mount
+                path_fact: bambuddy_client_secret_path
+                field_fact: bambuddy_client_secret_field
+                resolver_input: "{{ bambuddy_admin_password_leaf }}"
+                field_input: "{{ bambuddy_admin_password_leaf | combine({'kind': 'CLIENT_SECRET'}) }}"
               - result_fact: bambuddy_printer_access_code_read
                 mount_fact: bambuddy_printer_access_code_mount
                 path_fact: bambuddy_printer_access_code_path
@@ -110,34 +116,12 @@
                 resolver_input: "{{ bambuddy_printer_hostname_config_leaf }}"
                 field_input: "{{ bambuddy_printer_hostname_config_leaf }}"
 
-        - name: Read the Authelia client secrets
-          community.hashi_vault.vault_kv2_get:
-            url: "{{ lookup('env', 'BAO_ADDR') | regex_replace('/+$', '') }}"
-            auth_method: token
-            token: "{{ lookup('env', 'BAO_TOKEN') }}"
-            engine_mount_point: secret
-            path: apps/authelia
-            ca_cert: "{{ openbao_ca_path }}"
-            proxies:
-              http: ""
-              https: ""
-          register: bambuddy_authelia_read
-          check_mode: false
-          changed_when: false
-          failed_when: false
-          delegate_to: localhost
-          connection: local
-          become: false
-          vars:
-            ansible_become: false
-          no_log: true
-
         - name: Require Bambuddy and printer credentials
           ansible.builtin.assert:
             that:
               - >-
-                ((bambuddy_authelia_read.secret | default({}, true))
-                .get('authelia_oidc_bambuddy_client_secret', '') | string | length) > 0
+                ((bambuddy_client_secret_read.secret | default({}, true))
+                .get(bambuddy_client_secret_field, '') | string | length) > 0
               - bambuddy_admin_password_read.msg is not defined
               - bambuddy_printer_access_code_read.msg is not defined
               - bambuddy_printer_serial_read.msg is not defined
@@ -165,7 +149,8 @@
               {{ (bambuddy_admin_password_read.secret | default({}, true))
                  .get(bambuddy_admin_password_field, '') }}
             bambuddy_oidc_client_secret: >-
-              {{ bambuddy_authelia_read.secret.authelia_oidc_bambuddy_client_secret }}
+              {{ (bambuddy_client_secret_read.secret | default({}, true))
+                 .get(bambuddy_client_secret_field, '') }}
             bambuddy_printers:
               - name: A1
                 serial_number: >-
