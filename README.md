@@ -56,35 +56,6 @@ at or above the version recorded in a backup.
 The role leaves the reverse-proxy settings alone while a restore is pending or
 Home Assistant has no user yet, because it accepts no API token until then.
 
-## Govee automations
-
-Set `homeassistant_govee_automations_enabled` to `true` to have the role manage
-Govee light automations through Home Assistant's automation configuration API.
-`homeassistant_govee_leader_entity` selects the light whose color, brightness,
-and effect are followed by the other Govee lights; leave it empty to disable
-that automation. `homeassistant_govee_holidays` defines the `{name, start,
-end, effect}` date windows used at sunset, and `homeassistant_govee_off_time`
-sets when all Govee lights turn off. The defaults cover Christmas from
-December 1 through December 26 and turn the lights off at 23:30.
-`homeassistant_govee_brightness_max_pct` sets daytime brightness and
-`homeassistant_govee_brightness_min_pct` sets the overnight floor (10% by
-default). Brightness follows the sun and is reapplied after scene rotation to
-every Govee light that is already on; lights that are off stay off.
-`homeassistant_govee_excluded_scenes` lists near-solid-red scenes the rotation refuses.
-
-## Govee automations on another Home Assistant
-
-Run `playbooks/govee-automations.yml` with `homeassistant_govee_api_url`
-supplied at run time:
-
-```sh
-nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections \
-  ansible-playbook -i inventory/hosts.yml -c local playbooks/govee-automations.yml \
-  -e "homeassistant_govee_api_url=${HOMEASSISTANT_GOVEE_API_URL}"
-```
-
-Set `homeassistant_govee_allow_http: true` only for a Home Assistant instance reachable only over plain HTTP on a trusted LAN.
-
 ## Assistant skills
 
 `skills/` holds what the smart-home assistant knows how to do, one directory per

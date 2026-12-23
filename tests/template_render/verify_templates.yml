@@ -1,15 +1,3 @@
 ---
 - name: Verify Home Assistant template and role contracts
   ansible.builtin.import_playbook: verify/homeassistant_trusted_proxies.yml
-
-- name: Verify Home Assistant Govee automation data
-  ansible.builtin.import_playbook: verify/govee_automations.yml
-
-- name: Verify Home Assistant Govee sun brightness
-  ansible.builtin.import_playbook: verify/govee_brightness.yml
-
-- name: Verify Home Assistant Govee scene rotation
-  ansible.builtin.import_playbook: verify/govee_scene_rotation.yml
-
-- name: Verify Home Assistant Govee scene rotation rendering
-  ansible.builtin.import_playbook: verify/govee_scene_rotation_rendering.yml

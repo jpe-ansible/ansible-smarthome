@@ -36,42 +36,6 @@ homeassistant_companion_music_assistant_enabled: false
 # its recommended CPU model for the configured language.
 homeassistant_wyoming_whisper_model: auto
 
-# Opt-in Home Assistant automations for Govee lights.
-homeassistant_govee_automations_enabled: false
-# Permit sending the long-lived token over plain HTTP to a trusted LAN instance.
-homeassistant_govee_allow_http: false
-# The Govee light followed by the other lights; empty disables that automation.
-homeassistant_govee_leader_entity: ""
-# Date windows and light effects used by the sunset automation.
-homeassistant_govee_holidays:
-  - name: christmas
-    start: "12-01"
-    end: "12-26"
-    effect: "Christmas"
-# Local time when the holiday lights are turned off.
-homeassistant_govee_off_time: "23:30:00"
-# Daytime maximum and overnight minimum Govee brightness percentages.
-homeassistant_govee_brightness_max_pct: 100
-homeassistant_govee_brightness_min_pct: 10
-# Local times, HH:MM:SS, for scene rotation; empty disables.
-homeassistant_govee_sync_times: []
-# Rotation: list of mappings, each light entity id -> scene name,
-# one mapping per run; lights in one mapping get matching scenes.
-homeassistant_govee_sync_scenes: []
-# Scenes that render as nearly solid red; the rotation refuses them.
-homeassistant_govee_excluded_scenes:
-  - "Festival · Candy Cane"
-  - "Festival · Santa Claus"
-  - "Festival · Christmas Stocking"
-# ISO date YYYY-MM-DD of first run; empty disables.
-homeassistant_govee_sync_start: ""
-# Times rotation may play each mapping; then it stops changing scenes.
-homeassistant_govee_sync_max_plays: 2
-# A scene set never repeats sooner than this many days.
-homeassistant_govee_sync_min_repeat_days: 3
-# Automation ids to push; empty pushes all built ones.
-homeassistant_govee_automation_ids: []
-
 # Container timezone. Pinned to UTC (workspace policy: no custom timezones).
 homeassistant_tz: "UTC"
 
