@@ -3,8 +3,8 @@
 ## Repository scope
 
 This repository owns the Home Assistant Ansible consumer: its role, dynamic
-inventory mapping, and site playbook. Keep the converge behavior aligned with
-the Home Assistant play and role it imports.
+inventory mapping, site playbook, and the smart-home assistant's skills. Keep the
+converge behavior aligned with the Home Assistant play and role it imports.
 
 ## Inventory and environment
 
@@ -19,6 +19,13 @@ the Home Assistant play and role it imports.
 - Reference shared roles by fully qualified collection name.
 - Preserve role behavior unless a task explicitly authorizes a behavior change.
 - Do not add custom scripts or weaken lint, hooks, or tests.
+
+## Assistant skills
+
+- Keep one skill per duty in `skills/<name>/SKILL.md`: When to Use, Procedure,
+  Pitfalls, Verification.
+- State what the assistant does and must not do. Leave out device identifiers,
+  addresses, channel ids and personal data.
 
 ## Validation
 

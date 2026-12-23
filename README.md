@@ -85,6 +85,19 @@ nix develop --command env ANSIBLE_COLLECTIONS_PATH=.ansible/collections \
 
 Set `homeassistant_govee_allow_http: true` only for a Home Assistant instance reachable only over plain HTTP on a trusted LAN.
 
+## Assistant skills
+
+`skills/` holds what the smart-home assistant knows how to do, one directory per
+skill with a `SKILL.md`. The agent bundle copies the tree as it is, so a change
+here reaches the assistant with the next bundle and deploy.
+
+| Skill | Use |
+| --- | --- |
+| `christmas-lights` | Choose, pause and check the light show |
+| `home-status` | Answer state questions, write the daily digest |
+| `printing-3d` | Prepare and queue a print that a person starts |
+| `device-care` | Find broken devices, file tasks, weekly review |
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`
