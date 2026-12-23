@@ -1,0 +1,138 @@
+# Copyright (c) 2026 Josh Blum
+# SPDX-License-Identifier: MIT
+"""Test fixtures for the Home Assistant SSoT job tests.
+
+Made-up registry/state payloads in exactly the shape the Home Assistant
+WebSocket commands return. No real names, MACs or hosts.
+"""
+
+# Made-up registry/state payloads in exactly the shape the Home Assistant
+# WebSocket commands return. No real names, MACs or hosts.
+FIXTURE_PAYLOADS = {
+    "areas": [
+        {"area_id": "area-0001", "name": "Living Room"},
+        {"area_id": "area-0002", "name": "Garage"},
+    ],
+    "devices": [
+        {
+            "id": "lamp0001",
+            "name": "Desk Lamp",
+            "name_by_user": None,
+            "manufacturer": "Acme Lighting",
+            "model": "WL-100",
+            "area_id": "area-0001",
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [["mac", "00:00:5e:00:53:01"]],
+        },
+        {
+            "id": "sensor002",
+            "name": None,
+            "name_by_user": "Hall Motion Sensor",
+            "manufacturer": "SenseCo",
+            "model": "MS-2",
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "radio003",
+            "name": "Old Radio",
+            "name_by_user": None,
+            "manufacturer": "NoiseWorks",
+            "model": "NR-3",
+            "area_id": None,
+            "disabled_by": "user",
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "service4",
+            "name": "Hub Service",
+            "name_by_user": None,
+            "manufacturer": None,
+            "model": None,
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": "service",
+            "connections": [],
+        },
+        {
+            "id": "deadplug",
+            "name": "Dead Plug",
+            "name_by_user": None,
+            "manufacturer": "Sockety",
+            "model": "SP-5",
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "ghost06",
+            "name": "Ghost Device",
+            "name_by_user": None,
+            "manufacturer": None,
+            "model": None,
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "dup0007",
+            "name": "Desk Lamp",
+            "name_by_user": None,
+            "manufacturer": "Acme Lighting",
+            "model": "WL-100",
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "hidden08",
+            "name": "Shy Switch",
+            "name_by_user": None,
+            "manufacturer": "Fliptronics",
+            "model": "FS-8",
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+        {
+            "id": "anon0009",
+            "name": None,
+            "name_by_user": None,
+            "manufacturer": None,
+            "model": None,
+            "area_id": None,
+            "disabled_by": None,
+            "entry_type": None,
+            "connections": [],
+        },
+    ],
+    "entities": [
+        {"entity_id": "light.desk_lamp", "device_id": "lamp0001", "disabled_by": None},
+        {
+            "entity_id": "binary_sensor.hall_motion",
+            "device_id": "sensor002",
+            "disabled_by": None,
+        },
+        {"entity_id": "switch.old_radio", "device_id": "radio003", "disabled_by": None},
+        {"entity_id": "switch.dead_plug", "device_id": "deadplug", "disabled_by": None},
+        {"entity_id": "light.desk_lamp_2", "device_id": "dup0007", "disabled_by": None},
+        {"entity_id": "switch.shy_switch", "device_id": "hidden08", "disabled_by": "user"},
+        {"entity_id": "switch.anon_switch", "device_id": "anon0009", "disabled_by": None},
+    ],
+    "states": [
+        {"entity_id": "light.desk_lamp", "state": "on"},
+        {"entity_id": "binary_sensor.hall_motion", "state": "clear"},
+        {"entity_id": "switch.old_radio", "state": "unavailable"},
+        {"entity_id": "switch.dead_plug", "state": "unknown"},
+        {"entity_id": "light.desk_lamp_2", "state": "on"},
+        {"entity_id": "switch.anon_switch", "state": "on"},
+    ],
+}

@@ -109,6 +109,12 @@ here reaches the assistant with the next bundle and deploy.
 - `TOFU_INVENTORY_PATH`
 - `TOFU_INVENTORY_S3_URI`
 
+## Nautobot job
+
+`jobs/` holds the Nautobot job that copies active Home Assistant devices into Nautobot. Nautobot loads it
+through a Git repository record that provides jobs; the empty `__init__.py` files make the repository and `jobs/`
+importable. Modules in `jobs/` import each other relatively, because Nautobot prefixes them with the record's slug.
+
 ## Validate
 
 The tests check that the restore instruction carries exactly the keys Home Assistant Core reads

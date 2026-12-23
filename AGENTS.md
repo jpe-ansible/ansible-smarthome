@@ -3,7 +3,8 @@
 ## Repository scope
 
 This repository owns the Home Assistant Ansible consumer: its role, dynamic
-inventory mapping, site playbook, and the smart-home assistant's skills. Keep the
+inventory mapping, site playbook, the smart-home assistant's skills, and the
+Nautobot job in `jobs/` that records Home Assistant's devices. Keep the
 converge behavior aligned with the Home Assistant play and role it imports.
 
 ## Inventory and environment
