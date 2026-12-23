@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.4.0...v0.5.0) (2026-12-23)
+
+
+### Features
+
+* **bambuddy:** sign people in through Authelia ([#19](https://github.com/jpe-ansible/ansible-smarthome/issues/19)) ([c7f1ea1](https://github.com/jpe-ansible/ansible-smarthome/commit/c7f1ea1d05b9593f9d178aa601b0f78689dfe23a))
+
 ## [0.4.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
