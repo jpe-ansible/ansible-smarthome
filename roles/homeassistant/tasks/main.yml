@@ -90,6 +90,10 @@
     - not ansible_check_mode
     - homeassistant_restore_probe.status | default(0) == 200
 
+- name: Deploy the Home Assistant configuration from its repository
+  ansible.builtin.include_tasks: config.yml
+  when: homeassistant_config_repo | length > 0
+
 # Companion services from the same collection (see the flag block in
 # defaults/main.yml). Each include deploys the collection role of the same
 # name on this guest; every flag except Wyoming's defaults to false.

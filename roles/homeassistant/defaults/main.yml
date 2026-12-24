@@ -64,6 +64,17 @@ homeassistant_api_token_leaf:
 homeassistant_arrangement_mount: config
 homeassistant_arrangement_path: openbao/arrangement
 
+# The YAML configuration, and the values it refers to with !secret. The repository and the phone names
+# are fields of the API token's leaf. While no repository is set there, the role deploys no configuration.
+homeassistant_config_leaf: "{{ homeassistant_api_token_secret.secret | default({}, true) }}"
+homeassistant_config_repo: "{{ homeassistant_config_leaf.HOMEASSISTANT_MAIN_RW_CONFIG_REPO | default('') }}"
+homeassistant_config_version: main
+homeassistant_config_checkout: "{{ playbook_dir }}/../.ansible/home-assistant-configuration"
+homeassistant_config_secrets:
+  phone_primary: "{{ homeassistant_config_leaf.HOMEASSISTANT_MAIN_RW_PHONE_PRIMARY | default('') }}"
+  phone_secondary: "{{ homeassistant_config_leaf.HOMEASSISTANT_MAIN_RW_PHONE_SECONDARY | default('') }}"
+  printer_url: "{{ bambuddy_external_url }}"
+
 # The published ingress row that fronts this app, selected by its tofu table
 # key the way roles/traefik and roles/dashboard_catalog pick routes out of
 # tofu_data.ingress. Empty when the estate does not front Home Assistant.

@@ -1,6 +1,9 @@
 ---
 ingress_domain: "{{ lookup('env', 'PROXMOX_SUBDOMAIN') }}"
 
+# Bambuddy serves this address, and Home Assistant's printer alerts open it.
+bambuddy_external_url: "https://3d.{{ ingress_domain }}"
+
 openbao_ca_path: >-
   {{ lookup('env', 'BAO_CACERT')
      | default('/etc/ssl/certs/ca-certificates.crt', true) }}

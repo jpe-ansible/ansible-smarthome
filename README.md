@@ -69,6 +69,22 @@ at or above the version recorded in a backup.
 The role leaves the reverse-proxy settings alone while a restore is pending or
 Home Assistant has no user yet, because it accepts no API token until then.
 
+## Home Assistant configuration
+
+The role deploys the `config/` folder of a separate Git repository. Home Assistant
+first checks the new files in a throwaway container. Only a passed check lets the
+role replace the running files, and a change restarts Home Assistant. Ansible keeps
+a copy of each configuration file it replaces, but not of `secrets.yaml`. An edit made
+in the user interface lasts until the next run, so make lasting changes in the
+repository. A file deleted there stays on the guest and needs deleting there too.
+
+Three fields of the API token's leaf control this:
+
+- `HOMEASSISTANT_MAIN_RW_CONFIG_REPO`: the HTTPS address of the repository. Without
+  it, the role deploys no configuration.
+- `HOMEASSISTANT_MAIN_RW_PHONE_PRIMARY` and `HOMEASSISTANT_MAIN_RW_PHONE_SECONDARY`:
+  the notify action of each phone, without `notify.`.
+
 ## Runtime environment variable names
 
 - `BAO_ADDR`
