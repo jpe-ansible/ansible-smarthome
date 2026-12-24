@@ -12,7 +12,8 @@
       They come from the API token's leaf.
     quiet: true
 
-# The controller's Git credential helper supplies read access when the repository is private.
+# The controller's Git credential helper supplies read access when the repository is private. The checkout
+# also runs in check mode, because the copy tasks compare against it.
 - name: Check out the configuration on the controller
   ansible.builtin.git:
     repo: "{{ homeassistant_config_repo }}"
@@ -26,6 +27,11 @@
   no_log: true
   vars:
     ansible_become: false
+  register: homeassistant_config_commit
+
+- name: Show which commit is deployed
+  ansible.builtin.debug:
+    msg: "Home Assistant configuration at commit {{ homeassistant_config_commit.after }}"
 
 - name: Stage the configuration beside the running one
   ansible.builtin.copy:
@@ -82,7 +88,6 @@
     owner: root
     group: root
     mode: "0600"
-    backup: true
   register: homeassistant_config_values
   no_log: true
 

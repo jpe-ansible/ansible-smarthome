@@ -74,8 +74,9 @@ Home Assistant has no user yet, because it accepts no API token until then.
 The role deploys the `config/` folder of a separate Git repository. Home Assistant
 first checks the new files in a throwaway container. Only a passed check lets the
 role replace the running files, and a change restarts Home Assistant. Ansible keeps
-a copy of each file it replaces. An edit made in the user interface lasts until the
-next run, so make lasting changes in the repository.
+a copy of each configuration file it replaces, but not of `secrets.yaml`. An edit made
+in the user interface lasts until the next run, so make lasting changes in the
+repository. A file deleted there stays on the guest and needs deleting there too.
 
 Three fields of the API token's leaf control this:
 

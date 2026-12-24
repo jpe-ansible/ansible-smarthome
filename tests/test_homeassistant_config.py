@@ -48,10 +48,11 @@ def test_a_missing_phone_stops_the_run():
     assert _holds(condition, both_phones)
 
 
-def test_the_check_runs_before_any_running_file_is_replaced():
+def test_a_failed_check_stops_the_run_before_any_running_file_is_replaced():
     tasks = [task["name"] for task in CONFIG_TASKS]
     check = tasks.index("Let Home Assistant check the staged configuration")
     assert CONFIG_TASKS[check]["community.docker.docker_container"]["detach"] is False
+    assert not {"failed_when", "ignore_errors"} & CONFIG_TASKS[check].keys()
     replaced = [
         index
         for index, task in enumerate(CONFIG_TASKS)
