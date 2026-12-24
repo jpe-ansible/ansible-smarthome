@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.6.0...v0.7.0) (2026-12-24)
+
+
+### Features
+
+* **homeassistant:** deploy the configuration from its repository ([#30](https://github.com/jpe-ansible/ansible-smarthome/issues/30)) ([995b716](https://github.com/jpe-ansible/ansible-smarthome/commit/995b716f88673865e80ea883b385459e21647814))
+
 ## [0.6.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.5.1...v0.6.0) (2026-12-23)
 
 
