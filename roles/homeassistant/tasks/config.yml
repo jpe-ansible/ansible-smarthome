@@ -1,0 +1,106 @@
+---
+# Deploys the config/ folder of the configuration's own Git repository. Home Assistant checks the new
+# files in a throwaway container before they replace the running ones. A change restarts Home Assistant,
+# because integrations that are new in YAML load only at a start.
+# shortcut: a file deleted from the repository stays on the guest; delete it there as well.
+- name: Require the values the configuration refers to
+  ansible.builtin.assert:
+    that:
+      - homeassistant_config_secrets.values() | map('string') | map('length') | min > 0
+    fail_msg: >-
+      No value for one of: {{ homeassistant_config_secrets.keys() | join(', ') }}.
+      They come from the API token's leaf.
+    quiet: true
+
+# The controller's Git credential helper supplies read access when the repository is private.
+- name: Check out the configuration on the controller
+  ansible.builtin.git:
+    repo: "{{ homeassistant_config_repo }}"
+    dest: "{{ homeassistant_config_checkout }}"
+    version: "{{ homeassistant_config_version }}"
+    depth: 1
+  delegate_to: localhost
+  become: false
+  check_mode: false
+  changed_when: false
+  no_log: true
+  vars:
+    ansible_become: false
+
+- name: Stage the configuration beside the running one
+  ansible.builtin.copy:
+    src: "{{ homeassistant_config_checkout }}/config/"
+    dest: "{{ homeassistant_data_dir }}/config-next/"
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: Stage the values the configuration refers to
+  ansible.builtin.copy:
+    content: "{{ homeassistant_config_secrets | to_nice_yaml }}"
+    dest: "{{ homeassistant_data_dir }}/config-next/secrets.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Read the image of the running Home Assistant
+  community.docker.docker_container_info:
+    name: "{{ homeassistant_container_name }}"
+  register: homeassistant_config_running
+
+- name: Let Home Assistant check the staged configuration
+  community.docker.docker_container:
+    name: "{{ homeassistant_container_name }}-config-check"
+    image: "{{ homeassistant_config_running.container.Config.Image }}"
+    entrypoint: [python3]
+    command: [-m, homeassistant, --script, check_config, --config, /config]
+    volumes:
+      - "{{ homeassistant_data_dir }}/config-next:/config"
+    detach: false
+    cleanup: true
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Replace the running configuration
+  ansible.builtin.copy:
+    src: "{{ homeassistant_config_checkout }}/config/"
+    dest: "{{ homeassistant_data_dir }}/config/"
+    # Ansible keeps a copy of each file it replaces, so an edit made in the user interface is not lost.
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+    backup: true
+  register: homeassistant_config_files
+
+- name: Replace the running values
+  ansible.builtin.copy:
+    content: "{{ homeassistant_config_secrets | to_nice_yaml }}"
+    dest: "{{ homeassistant_data_dir }}/config/secrets.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+    backup: true
+  register: homeassistant_config_values
+  no_log: true
+
+- name: Restart Home Assistant with the new configuration
+  community.docker.docker_compose_v2:
+    project_src: "{{ homeassistant_data_dir }}"
+    state: restarted
+  when: homeassistant_config_files is changed or homeassistant_config_values is changed
+
+- name: Wait for Home Assistant to answer with the new configuration
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ homeassistant_port }}/"
+    status_code: [200, 302]
+    follow_redirects: none
+    timeout: 5
+  register: homeassistant_config_readiness
+  retries: 60
+  delay: 5
+  until: homeassistant_config_readiness.status | default(0) in [200, 302]
+  changed_when: false
+  when: not ansible_check_mode
