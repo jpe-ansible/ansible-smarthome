@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* **ring:** add Ring cameras as a role and play of their own ([#33](https://github.com/jpe-ansible/ansible-smarthome/issues/33)) ([b8e0e30](https://github.com/jpe-ansible/ansible-smarthome/commit/b8e0e30f2629b8a67d97758ec827d75e84e47886))
+
 ## [0.7.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.6.0...v0.7.0) (2026-12-24)
 
 
