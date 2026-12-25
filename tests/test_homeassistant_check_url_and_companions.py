@@ -177,10 +177,8 @@ def test_each_companion_flag_gates_its_own_collection_role():
     assert len(include_indexes) == len(COMPANION_BASE_VARS)
 
 
-def test_companions_requiring_a_secret_are_not_included():
-    # mosquitto (mosquitto_users) and ring_mqtt (ring_mqtt_mqtt_password)
-    # require credentials this role cannot supply a sensible default for, so
-    # they are deliberately absent until an operator wires their secrets.
+def test_the_ring_services_are_not_companions():
+    # The ring role deploys both, apart from Home Assistant.
     included = {
         task["ansible.builtin.include_role"]["name"]
         for task in MAIN_TASKS if "ansible.builtin.include_role" in task

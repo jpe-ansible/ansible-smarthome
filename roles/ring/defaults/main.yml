@@ -1,0 +1,12 @@
+---
+# Ring cameras: ring-mqtt and an MQTT broker of its own beside Home Assistant.
+ring_base_dir: /opt/ring
+
+# One login for the broker and the camera streams. Only ring-mqtt and Home Assistant use them.
+ring_user: ring
+ring_password_leaf:
+  service: ring-mqtt
+  instance: main
+  access: rw
+ring_arrangement_mount: config
+ring_arrangement_path: openbao/arrangement

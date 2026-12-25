@@ -38,6 +38,23 @@ not exist, so create it before the first deploy: the `Operators` rights, plus
 reading all files, archives and queue items, without changing printers. The local
 administrator signs in at `/login?fallback=local`.
 
+## Ring cameras
+
+`roles/ring` runs [ring-mqtt](https://github.com/tsightler/ring-mqtt) and an MQTT
+broker of its own beside Home Assistant. It is off by default, has its own `ring`
+tag, and shares nothing with the Home Assistant role. To set it up:
+
+1. Store a password of at least 20 letters and digits in OpenBao, in the leaf that
+   `ring_password_leaf` names, as `RING_MQTT_MAIN_RW_PASSWORD`.
+2. Set `ring_enabled` to `true` in the Ring play and run the playbook with `--tags ring`.
+3. Sign in to Ring once on port 55123 of the guest. ring-mqtt then keeps its own token.
+4. In Home Assistant, add the MQTT integration: broker `127.0.0.1`, port 1883, user `ring`.
+
+Each camera streams on port 8554, with the same user and password.
+
+To take Ring out, remove its containers and `/opt/ring` on the guest, then delete
+the role and its play.
+
 ## Speech
 
 The Home Assistant role deploys the Wyoming speech-to-text and text-to-speech

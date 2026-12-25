@@ -1,0 +1,45 @@
+---
+- name: Resolve the Ring login from OpenBao
+  ansible.builtin.include_tasks: "{{ role_path }}/../../playbooks/tasks/read_openbao_leaves.yml"
+  vars:
+    openbao_arrangement_mount: "{{ ring_arrangement_mount }}"
+    openbao_arrangement_path: "{{ ring_arrangement_path }}"
+    openbao_arrangement_result_fact: ring_arrangement_read
+    openbao_arrangement_failure_message: >-
+      Reading the published secrets arrangement failed, so the Ring login cannot be resolved.
+    openbao_secret_leaves:
+      - result_fact: ring_password_read
+        mount_fact: ring_password_mount
+        path_fact: ring_password_path
+        field_fact: ring_password_field
+        resolver_input: "{{ ring_password_leaf }}"
+        field_input: "{{ ring_password_leaf | combine({'kind': 'PASSWORD'}) }}"
+
+# The password is also part of the camera stream address.
+- name: Require a password that fits into an address
+  ansible.builtin.assert:
+    that:
+      - (ring_password_read.secret | default({}, true)).get(ring_password_field, '') is match('^[A-Za-z0-9]{20,}$')
+    fail_msg: The Ring password could not be read, or it is not at least 20 letters and digits.
+    quiet: true
+
+- name: Deploy the MQTT broker via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.mosquitto
+  vars:
+    mosquitto_base_dir: "{{ ring_base_dir }}/mosquitto"
+    mosquitto_users:
+      - name: "{{ ring_user }}"
+        password: "{{ ring_password_read.secret[ring_password_field] }}"
+  no_log: true
+
+- name: Deploy ring-mqtt via the jacobpevans.home_assistant collection
+  ansible.builtin.include_role:
+    name: jacobpevans.home_assistant.ring_mqtt
+  vars:
+    ring_mqtt_base_dir: "{{ ring_base_dir }}/ring-mqtt"
+    ring_mqtt_mqtt_user: "{{ ring_user }}"
+    ring_mqtt_mqtt_password: "{{ ring_password_read.secret[ring_password_field] }}"
+    ring_mqtt_livestream_user: "{{ ring_user }}"
+    ring_mqtt_livestream_pass: "{{ ring_password_read.secret[ring_password_field] }}"
+  no_log: true
