@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.0...v0.8.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **inventory:** always reach a container through its node ([#32](https://github.com/jpe-ansible/ansible-smarthome/issues/32)) ([39b6520](https://github.com/jpe-ansible/ansible-smarthome/commit/39b6520133de72589e697604129ab4fb78aebca9))
+
 ## [0.8.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.7.0...v0.8.0) (2026-12-25)
 
 
