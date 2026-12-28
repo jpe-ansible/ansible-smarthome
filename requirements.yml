@@ -12,17 +12,27 @@ collections:
     version: v0
 
   # Shared inventory resolution uses S3 and secret-store lookups.
-  - name: amazon.aws
-    version: "12.2.0"
-  - name: community.hashi_vault
-    version: "7.1.0"
+  - name: https://github.com/ansible-collections/amazon.aws.git
+    type: git
+    version: f0a5a5eb42e381cf1783d93ebc819cd385c82ee7 # 12.2.0
+  - name: https://github.com/ansible-collections/community.hashi_vault.git
+    type: git
+    version: 1b1698a6e065d88663c8cd460bdb1998aca00aeb # 7.1.0
 
   # The dynamic inventory uses the Proxmox LXC connection plugin.
-  - name: community.general
-    version: "14.1.0"
-  - name: community.proxmox
-    version: "2.1.0"
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: cc761228a823927e5e9e85a6d8b0683aa0269ddd # 14.1.0
+  - name: https://github.com/ansible-collections/community.proxmox.git
+    type: git
+    version: db51fb20d0188635f8a411e28acbdf87d08d0def # 2.1.0
 
   # Docker-in-LXC and Home Assistant container deployment.
-  - name: community.docker
-    version: "5.4.2"
+  - name: https://github.com/ansible-collections/community.docker.git
+    type: git
+    version: ade613b433b4511d918141ad926b88b5c623a207 # 5.4.2
+
+  # Dependencies of the collections above.
+  - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
+    type: git
+    version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
