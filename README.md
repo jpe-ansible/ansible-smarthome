@@ -7,7 +7,8 @@ Assistant deployment tasks.
 
 ## Installation
 
-Install the pinned collections in the Nix development shell:
+Install the pinned collections in the Nix development shell. All of them come from
+git, so the installation does not depend on Ansible Galaxy:
 
 ```sh
 nix develop --command ansible-galaxy collection install -r requirements.yml -p .ansible/collections
