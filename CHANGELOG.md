@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.2](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.1...v0.8.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **requirements:** release the collections installed from git ([#39](https://github.com/jpe-ansible/ansible-smarthome/issues/39)) ([26b8a43](https://github.com/jpe-ansible/ansible-smarthome/commit/26b8a4395895fc89c22abad6084a7a39e618d80b))
+
 ## [0.8.1](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.0...v0.8.1) (2026-12-25)
 
 
