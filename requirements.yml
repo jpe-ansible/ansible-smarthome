@@ -11,6 +11,14 @@ collections:
     type: git
     version: v0
 
+  # The guest baseline uses these platform and observability roles.
+  - name: https://github.com/jpe-ansible/ansible-collection-platform.git
+    type: git
+    version: v0
+  - name: https://github.com/jpe-ansible/ansible-collection-observability.git
+    type: git
+    version: v0
+
   # Shared inventory resolution uses S3 and secret-store lookups.
   - name: https://github.com/ansible-collections/amazon.aws.git
     type: git
@@ -36,3 +44,15 @@ collections:
   - name: https://github.com/ansible-collections/community.library_inventory_filtering.git
     type: git
     version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: "2.2.2"
+  - name: https://github.com/ansible-collections/ansible.utils.git
+    type: git
+    version: "v6.1.1"
+  - name: https://github.com/ansible-collections/ansible.windows.git
+    type: git
+    version: "3.10.0"
+  - name: https://github.com/ansible-collections/community.postgresql.git
+    type: git
+    version: "5.1.5"

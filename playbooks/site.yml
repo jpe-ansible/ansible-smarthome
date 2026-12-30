@@ -2,6 +2,12 @@
 - name: Load infrastructure inventory
   ansible.builtin.import_playbook: ../inventory/load_tofu.yml
 
+- name: Configure Home Assistant guest monitoring baseline
+  ansible.builtin.import_playbook: jacobpevans.platform.baseline
+  vars:
+    baseline_hosts: homeassistant_group
+    baseline_monitoring_only: true
+
 - name: Assert the Home Assistant inventory group resolved
   hosts: localhost
   gather_facts: false
