@@ -46,13 +46,13 @@ collections:
     version: 5f70dd8678885157cb186e8b64382a30cab3e12f # 1.1.5
   - name: https://github.com/ansible-collections/ansible.posix.git
     type: git
-    version: "2.2.2"
+    version: e98d9a0756458be1ac710988498000973889075c # 2.2.2
   - name: https://github.com/ansible-collections/ansible.utils.git
     type: git
-    version: "v6.1.1"
+    version: 1f3e1bdfe2ba8904d397222dd6f90911d6f2402b # v6.1.1
   - name: https://github.com/ansible-collections/ansible.windows.git
     type: git
-    version: "3.10.0"
+    version: 98db4820cc64ffaecaa2098c367e0419b9e2143d # 3.10.0
   - name: https://github.com/ansible-collections/community.postgresql.git
     type: git
-    version: "5.1.5"
+    version: b71ac53bb95a8d04686c103b02be80b358e6fd9b # 5.1.5
