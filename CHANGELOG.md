@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.3](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.2...v0.8.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ansible:** read host facts in every run ([#43](https://github.com/jpe-ansible/ansible-smarthome/issues/43)) ([d2c31f7](https://github.com/jpe-ansible/ansible-smarthome/commit/d2c31f7a64894a05ac15b81711349574b642baed))
+
 ## [0.8.2](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.1...v0.8.2) (2026-12-29)
 
 
