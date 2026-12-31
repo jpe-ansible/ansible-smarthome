@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.9.0...v0.10.0) (2026-12-31)
+
+
+### Features
+
+* **baseline:** give the Home Assistant guest time, metrics and log forwarding ([#41](https://github.com/jpe-ansible/ansible-smarthome/issues/41)) ([ec4386b](https://github.com/jpe-ansible/ansible-smarthome/commit/ec4386b1da8407776f9049650cf88e4c76ee406e))
+
 ## [0.9.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.3...v0.9.0) (2026-12-31)
 
 
