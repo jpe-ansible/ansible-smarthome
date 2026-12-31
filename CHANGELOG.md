@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.3...v0.9.0) (2026-12-31)
+
+
+### Features
+
+* **bambuddy:** keep sensor history for 36500 days ([#42](https://github.com/jpe-ansible/ansible-smarthome/issues/42)) ([d174d0d](https://github.com/jpe-ansible/ansible-smarthome/commit/d174d0dcb165249ca4c4ea62c3212be687a70d17))
+
 ## [0.8.3](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.8.2...v0.8.3) (2026-12-31)
 
 
