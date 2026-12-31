@@ -9,7 +9,7 @@ collections:
   # Home Assistant deployment and companion service roles.
   - name: https://github.com/jpe-ansible/ansible-collection-home-assistant.git
     type: git
-    version: v0
+    version: 0.8.0
 
   # Shared inventory resolution uses S3 and secret-store lookups.
   - name: https://github.com/ansible-collections/amazon.aws.git
