@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.10.0...v0.10.1) (2027-01-02)
+
+
+### Performance Improvements
+
+* **inventory:** add the container with the shared role ([#48](https://github.com/jpe-ansible/ansible-smarthome/issues/48)) ([303732d](https://github.com/jpe-ansible/ansible-smarthome/commit/303732d3dc9a226c114bcda4494e0b6d8da3e79b))
+
 ## [0.10.0](https://github.com/jpe-ansible/ansible-smarthome/compare/v0.9.0...v0.10.0) (2026-12-31)
 
 
